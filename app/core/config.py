@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL
@@ -13,6 +15,7 @@ class Settings(BaseSettings):
     app_name: str = "Khoda Storefront"
     app_version: str = "0.1.0"
     app_debug: bool = False
+    app_environment: Literal["development", "production"] = "development"
 
     postgres_host: str = "127.0.0.1"
     postgres_port: int = 5434

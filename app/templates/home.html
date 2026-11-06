@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta
+        name="description"
+        content="Khoda: uma curadoria de tênis, roupas e acessórios para acompanhar seu estilo."
+    >
+    <meta name="theme-color" content="#ffffff">
+    <title>Khoda | Estilo em movimento</title>
+    <link rel="stylesheet" href="{{ url_for('static', path='/css/storefront.css') }}">
+</head>
+<body>
+    <div class="announcement">
+        <span>KHODA</span>
+        <span>ESTILO EM MOVIMENTO</span>
+    </div>
+
+    <header class="site-header">
+        <a class="brand" href="/" aria-label="Khoda - Página inicial">KHODA<span>.</span></a>
+
+        <nav class="main-nav" aria-label="Navegação principal">
+            <a href="#inicio">Início</a>
+            <a href="#categorias">Categorias</a>
+            <a href="#novidades">Novidades</a>
+            <a href="#sobre">Sobre</a>
+        </nav>
+
+        <a class="header-link" href="#contato">Contato <span>↗</span></a>
+    </header>
+
+    <main>
+        <section class="hero" id="inicio">
+            <div class="hero-copy">
+                <p class="eyebrow">KHODA / CURADORIA CONTEMPORÂNEA</p>
+                <h1>Seu estilo.<br>Seu movimento<span>.</span></h1>
+                <p class="hero-description">
+                    Uma seleção de tênis, roupas e acessórios para quem
+                    valoriza personalidade, autenticidade e atenção aos detalhes.
+                </p>
+                <a class="button button-dark" href="#categorias">
+                    Explorar categorias <span>↗</span>
+                </a>
+                <p class="hero-index">01 — UMA NOVA FORMA DE EXPRESSÃO</p>
+            </div>
+
+            <div class="hero-visual" aria-label="Composição visual da marca Khoda">
+                <div class="hero-visual-top">
+                    <span>KHODA STUDIO</span>
+                    <span>BR / 001</span>
+                </div>
+                <div class="hero-mark">K<span>.</span></div>
+                <div class="hero-circle"></div>
+                <div class="hero-caption">
+                    <span>DESIGN</span>
+                    <span>IDENTIDADE</span>
+                    <span>MOVIMENTO</span>
+                </div>
+            </div>
+        </section>
+
+        <section class="categories section" id="categorias">
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">EXPLORE A KHODA</p>
+                    <h2>Encontre seu estilo.</h2>
+                </div>
+                <p class="section-note">
+                    Diferentes escolhas.<br>Uma identidade.
+                </p>
+            </div>
+
+            <div class="category-grid">
+                <a class="category-card category-sneakers" href="#novidades">
+                    <span class="category-number">01 / CALÇADOS</span>
+                    <span class="category-symbol">S</span>
+                    <span class="category-bottom">
+                        <span>
+                            <strong>Tênis</strong>
+                            <small>Estilo em cada passo</small>
+                        </span>
+                        <span class="category-arrow">↗</span>
+                    </span>
+                </a>
+
+                <a class="category-card category-clothing" href="#novidades">
+                    <span class="category-number">02 / VESTUÁRIO</span>
+                    <span class="category-symbol">R</span>
+                    <span class="category-bottom">
+                        <span>
+                            <strong>Roupas</strong>
+                            <small>Vista sua identidade</small>
+                        </span>
+                        <span class="category-arrow">↗</span>
+                    </span>
+                </a>
+
+                <a class="category-card category-accessories" href="#novidades">
+                    <span class="category-number">03 / COMPLEMENTOS</span>
+                    <span class="category-symbol">A</span>
+                    <span class="category-bottom">
+                        <span>
+                            <strong>Acessórios</strong>
+                            <small>Detalhes que importam</small>
+                        </span>
+                        <span class="category-arrow">↗</span>
+                    </span>
+                </a>
+            </div>
+        </section>
+
+        <section class="new-arrivals section" id="novidades">
+            <div>
+                <p class="eyebrow">O PRÓXIMO CAPÍTULO</p>
+                <h2>Novidades estão<br>chegando<span>.</span></h2>
+            </div>
+            <p>
+                Estamos preparando uma seleção especial de produtos.
+                Em breve, você poderá descobrir e escolher seus próximos favoritos.
+            </p>
+        </section>
+
+        <section class="about section" id="sobre">
+            <p class="eyebrow">SOBRE A MARCA</p>
+            <h2>Mais que vestir.<br><span>Expressar.</span></h2>
+            <p>
+                A Khoda nasce com uma proposta de unir estilo, personalidade
+                e uma experiência de compra simples e cuidadosa.
+            </p>
+        </section>
+    </main>
+
+    <footer class="site-footer" id="contato">
+        <a class="brand footer-brand" href="/">KHODA<span>.</span></a>
+        <p>Estilo em movimento.</p>
+        <span class="footer-copy">© 2026 KHODA. TODOS OS DIREITOS RESERVADOS.</span>
+    </footer>
+</body>
+</html>

@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="{{ product.short_description or product.name }}">
+    <title>{{ product.name }} | Khoda</title>
+    <link rel="stylesheet" href="{{ url_for('static', path='/css/storefront.css') }}">
+</head>
+<body>
+    <div class="announcement">
+        <span>KHODA</span>
+        <span>ESTILO EM MOVIMENTO</span>
+    </div>
+
+    <header class="site-header">
+        <a class="brand" href="/">KHODA<span>.</span></a>
+        <nav class="main-nav" aria-label="Navegação principal">
+            <a href="/">Início</a>
+            <a href="/catalogo">Produtos</a>
+            <a href="/#sobre">Sobre</a>
+        </nav>
+        <a class="header-link" href="/#contato">Contato <span>↗</span></a>
+    </header>
+
+    <main class="product-page">
+        <nav class="product-breadcrumb" aria-label="Caminho">
+            <a href="/">Início</a>
+            <span>/</span>
+            <a href="/catalogo">Catálogo</a>
+            <span>/</span>
+            <span>{{ product.name }}</span>
+        </nav>
+
+        <section class="product-layout">
+            <div class="product-gallery">
+                <div class="product-main-image">
+                    <span class="product-image-label">KHODA / PRODUCT</span>
+                    <span class="product-image-mark">K.</span>
+                    <span class="product-image-caption">
+                        FOTOGRAFIA DO PRODUTO
+                    </span>
+                </div>
+            </div>
+
+            <div class="product-details">
+                <p class="eyebrow">
+                    {{ product.brand.name }} / {{ product.category.name }}
+                </p>
+
+                <h1>{{ product.name }}</h1>
+
+                {% if product.short_description %}
+                <p class="product-short-description">
+                    {{ product.short_description }}
+                </p>
+                {% endif %}
+
+                <p class="product-starting-price">
+                    A partir de
+                    <strong>
+                        R$ {{ "%.2f"|format(starting_price)|replace(".", ",") }}
+                    </strong>
+                </p>
+
+                {% if product.description %}
+                <div class="product-description">
+                    <h2>Descrição</h2>
+                    <p>{{ product.description }}</p>
+                </div>
+                {% endif %}
+
+                <form class="product-buy-form" action="/carrinho/itens" method="post">
+                    <label for="variant_id">Escolha tamanho e cor</label>
+                    <select id="variant_id" name="variant_id" required>
+                        {% for variant in variants %}
+                        <option value="{{ variant.id }}">
+                            {{ variant.size_system }} {{ variant.size_value }}
+                            — {{ variant.color }}
+                            — R$ {{ "%.2f"|format(variant.price)|replace(".", ",") }}
+                        </option>
+                        {% endfor %}
+                    </select>
+
+                    <label for="product-quantity">Quantidade</label>
+                    <input
+                        id="product-quantity"
+                        type="number"
+                        name="quantity"
+                        min="1"
+                        max="99"
+                        value="1"
+                        required
+                    >
+
+                    <button class="product-add-button" type="submit">
+                        Adicionar ao carrinho
+                    </button>
+                </form>
+
+                <p class="product-purchase-note">
+                    Consulte as opções disponíveis antes de finalizar sua compra.
+                </p>
+
+                <a class="product-back-link" href="/catalogo">
+                    ← Voltar ao catálogo
+                </a>
+            </div>
+        </section>
+    </main>
+
+    <footer class="site-footer">
+        <a class="brand footer-brand" href="/">KHODA<span>.</span></a>
+        <p>Estilo em movimento.</p>
+        <span class="footer-copy">© 2026 KHODA. TODOS OS DIREITOS RESERVADOS.</span>
+    </footer>
+</body>
+</html>

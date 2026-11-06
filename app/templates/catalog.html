@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Explore o catálogo de produtos da Khoda.">
+    <title>Catálogo | Khoda</title>
+    <link rel="stylesheet" href="{{ url_for('static', path='/css/storefront.css') }}">
+</head>
+<body>
+    <div class="announcement">
+        <span>KHODA</span>
+        <span>ESTILO EM MOVIMENTO</span>
+    </div>
+
+    <header class="site-header">
+        <a class="brand" href="/">KHODA<span>.</span></a>
+
+        <nav class="main-nav" aria-label="Navegação principal">
+            <a href="/">Início</a>
+            <a href="/catalogo">Produtos</a>
+            <a href="/#sobre">Sobre</a>
+        </nav>
+
+        <a class="header-link" href="/#contato">Contato <span>↗</span></a>
+    </header>
+
+    <main class="catalog-page">
+        <section class="catalog-heading">
+            <p class="eyebrow">KHODA / LOJA</p>
+            <h1>Catálogo<span>.</span></h1>
+            <p>Explore nossa seleção de produtos.</p>
+        </section>
+
+        <form class="catalog-filters" action="/catalogo" method="get">
+            <label class="search-field">
+                <span>Buscar produtos</span>
+                <input
+                    type="search"
+                    name="busca"
+                    value="{{ search or '' }}"
+                    placeholder="Nome, marca ou descrição"
+                >
+            </label>
+
+            <label class="category-field">
+                <span>Categoria</span>
+                <select name="categoria">
+                    <option value="">Todas as categorias</option>
+                    {% for category in categories %}
+                    <option
+                        value="{{ category.slug }}"
+                        {% if selected_category == category.slug %}selected{% endif %}
+                    >
+                        {{ category.name }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </label>
+
+            <button class="catalog-filter-button" type="submit">
+                Filtrar
+            </button>
+        </form>
+
+        <div class="catalog-results">
+            <p>
+                {% if products|length == 1 %}
+                    1 produto encontrado
+                {% else %}
+                    {{ products|length }} produtos encontrados
+                {% endif %}
+            </p>
+            {% if search or selected_category %}
+            <a href="/catalogo">Limpar filtros ×</a>
+            {% endif %}
+        </div>
+
+        {% if products %}
+        <section class="catalog-grid" aria-label="Produtos">
+            {% for product, starting_price in products %}
+            <article class="catalog-card">
+                <div class="catalog-product-media">
+                    <span class="catalog-media-label">KHODA / PRODUCT</span>
+                    <span class="catalog-product-mark">K.</span>
+                    <span class="catalog-media-footer">IMAGEM EM PREPARAÇÃO</span>
+                </div>
+
+                <div class="catalog-product-info">
+                    <div>
+                        <p class="catalog-product-brand">{{ product.brand.name }}</p>
+                        <h2><a class="catalog-product-link" href="{{ url_for('product_page', slug=product.slug) }}">{{ product.name }}</a></h2>
+                        <p class="catalog-product-category">{{ product.category.name }}</p>
+                        {% if product.short_description %}
+                        <p class="catalog-product-description">
+                            {{ product.short_description }}
+                        </p>
+                        {% endif %}
+                    </div>
+
+                    <p class="catalog-product-price">
+                        A partir de R$ {{ "%.2f"|format(starting_price)|replace(".", ",") }}
+                    </p>
+                </div>
+            </article>
+            {% endfor %}
+        </section>
+        {% else %}
+        <section class="catalog-empty">
+            <span class="catalog-empty-mark">K.</span>
+            {% if search or selected_category %}
+            <h2>Nenhum produto encontrado.</h2>
+            <p>Não encontramos produtos para os filtros selecionados.</p>
+            <a href="/catalogo" class="button button-dark">Ver catálogo completo</a>
+            {% else %}
+            <h2>Estamos preparando nossa seleção.</h2>
+            <p>
+                Em breve, você encontrará aqui os produtos da Khoda.
+                Estamos trabalhando para oferecer uma experiência de compra
+                cuidadosa, com produtos e informações verificados.
+            </p>
+            {% endif %}
+        </section>
+        {% endif %}
+    </main>
+
+    <footer class="site-footer" id="contato">
+        <a class="brand footer-brand" href="/">KHODA<span>.</span></a>
+        <p>Estilo em movimento.</p>
+        <span class="footer-copy">© 2026 KHODA. TODOS OS DIREITOS RESERVADOS.</span>
+    </footer>
+</body>
+</html>

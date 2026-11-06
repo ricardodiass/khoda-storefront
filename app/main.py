@@ -1,15 +1,96 @@
-from fastapi import FastAPI, HTTPException, status
+from typing import Annotated
+
+from fastapi import Depends, FastAPI, HTTPException, Request, status
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.database import engine
+from app.core.database import engine, get_db
+from app.modules.cart.routes import router as cart_router
+from app.modules.catalog.storefront import (
+    get_public_product,
+    list_active_categories,
+    list_public_products,
+)
 
 app = FastAPI(
     title=settings.app_name,
     version=settings.app_version,
     debug=settings.app_debug,
 )
+
+app.mount("/static", StaticFiles(directory="app/static"), name="static")
+templates = Jinja2Templates(directory="app/templates")
+
+app.include_router(cart_router)
+
+
+@app.get("/", tags=["Storefront"], include_in_schema=False)
+def storefront_home(request: Request):
+    return templates.TemplateResponse(
+        request=request,
+        name="home.html",
+        context={"request": request},
+    )
+
+
+@app.get("/catalogo", tags=["Storefront"])
+def catalog_page(
+    request: Request,
+    database: Annotated[Session, Depends(get_db)],
+    categoria: str | None = None,
+    busca: str | None = None,
+):
+    categories = list_active_categories(database)
+    products = list_public_products(
+        database,
+        category_slug=categoria,
+        search=busca,
+    )
+
+    return templates.TemplateResponse(
+        request=request,
+        name="catalog.html",
+        context={
+            "request": request,
+            "categories": categories,
+            "products": products,
+            "selected_category": categoria,
+            "search": busca,
+        },
+    )
+
+
+@app.get("/produto/{slug}", tags=["Storefront"])
+def product_page(
+    request: Request,
+    slug: str,
+    database: Annotated[Session, Depends(get_db)],
+):
+    result = get_public_product(database, slug)
+
+    if result is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Produto não encontrado.",
+        )
+
+    product, variants = result
+    starting_price = min(variant.price for variant in variants)
+
+    return templates.TemplateResponse(
+        request=request,
+        name="product.html",
+        context={
+            "request": request,
+            "product": product,
+            "variants": variants,
+            "starting_price": starting_price,
+        },
+    )
 
 
 @app.get("/health", tags=["Health"])

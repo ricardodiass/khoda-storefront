@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Revise seus produtos no carrinho Khoda.">
+    <title>Meu carrinho | Khoda</title>
+    <link rel="stylesheet" href="{{ url_for('static', path='/css/storefront.css') }}">
+</head>
+<body>
+    <div class="announcement">
+        <span>KHODA</span>
+        <span>ESTILO EM MOVIMENTO</span>
+    </div>
+
+    <header class="site-header">
+        <a class="brand" href="/">KHODA<span>.</span></a>
+        <nav class="main-nav" aria-label="Navegação principal">
+            <a href="/">Início</a>
+            <a href="/catalogo">Produtos</a>
+            <a href="/#sobre">Sobre</a>
+        </nav>
+        <a class="header-link" href="/carrinho">Meu carrinho</a>
+    </header>
+
+    <main class="cart-page">
+        <div class="cart-heading">
+            <p class="eyebrow">KHODA / SUA COMPRA</p>
+            <h1>Meu carrinho<span>.</span></h1>
+        </div>
+
+        {% if error %}
+        <div class="cart-error" role="alert">{{ error }}</div>
+        {% endif %}
+
+        {% if items %}
+        <div class="cart-layout">
+            <section class="cart-items" aria-label="Itens do carrinho">
+                {% for item in items %}
+                <article class="cart-item">
+                    <div class="cart-item-visual">
+                        <span>K.</span>
+                    </div>
+
+                    <div class="cart-item-details">
+                        <p class="cart-item-brand">KHODA</p>
+                        <h2>{{ item.variant.product.name }}</h2>
+                        <p class="cart-item-option">
+                            Tamanho: {{ item.variant.size_system }}
+                            {{ item.variant.size_value }}
+                        </p>
+                        <p class="cart-item-option">
+                            Cor: {{ item.variant.color }}
+                        </p>
+                        <p class="cart-item-unit-price">
+                            R$ {{ "%.2f"|format(item.variant.price)|replace(".", ",") }}
+                        </p>
+
+                        <div class="cart-item-actions">
+                            <form
+                                action="{{ url_for('cart_update_item', item_id=item.id) }}"
+                                method="post"
+                                class="cart-quantity-form"
+                            >
+                                <label for="quantity-{{ item.id }}">Quantidade</label>
+                                <input
+                                    id="quantity-{{ item.id }}"
+                                    type="number"
+                                    name="quantity"
+                                    min="1"
+                                    max="99"
+                                    value="{{ item.quantity }}"
+                                    required
+                                >
+                                <button type="submit">Atualizar</button>
+                            </form>
+
+                            <form
+                                action="{{ url_for('cart_remove_item', item_id=item.id) }}"
+                                method="post"
+                            >
+                                <button class="cart-remove-button" type="submit">
+                                    Remover
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <p class="cart-item-total">
+                        R$ {{ "%.2f"|format(item.variant.price * item.quantity)|replace(".", ",") }}
+                    </p>
+                </article>
+                {% endfor %}
+            </section>
+
+            <aside class="cart-summary">
+                <h2>Resumo do pedido</h2>
+
+                <div class="cart-summary-line">
+                    <span>Subtotal</span>
+                    <strong>
+                        R$ {{ "%.2f"|format(subtotal)|replace(".", ",") }}
+                    </strong>
+                </div>
+
+                <p>
+                    Frete e condições de pagamento serão calculados
+                    nas próximas etapas da compra.
+                </p>
+
+                <button class="cart-checkout-button" type="button" disabled>
+                    Checkout em desenvolvimento
+                </button>
+
+                <a class="cart-continue-link" href="/catalogo">
+                    ← Continuar comprando
+                </a>
+            </aside>
+        </div>
+
+        {% else %}
+        <section class="cart-empty">
+            <span class="cart-empty-mark">K.</span>
+            <h2>Seu carrinho está vazio.</h2>
+            <p>
+                Explore o catálogo e encontre seus próximos favoritos.
+            </p>
+            <a class="button button-dark" href="/catalogo">
+                Explorar produtos <span>↗</span>
+            </a>
+        </section>
+        {% endif %}
+    </main>
+
+    <footer class="site-footer">
+        <a class="brand footer-brand" href="/">KHODA<span>.</span></a>
+        <p>Estilo em movimento.</p>
+        <span class="footer-copy">© 2026 KHODA. TODOS OS DIREITOS RESERVADOS.</span>
+    </footer>
+</body>
+</html>
