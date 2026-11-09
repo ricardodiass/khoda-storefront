@@ -30,6 +30,7 @@ def list_public_products(
     database: Session,
     category_slug: str | None = None,
     search: str | None = None,
+    sort_by: str = "recentes",
 ) -> list[tuple[Product, Decimal]]:
     current_time = datetime.now(UTC)
 
@@ -107,7 +108,17 @@ def list_public_products(
             has_approved_supplier,
             has_active_variant,
         )
-        .order_by(Product.published_at.desc(), Product.name)
+    )
+
+    ordering_options = {
+        "recentes": (Product.published_at.desc(), Product.name.asc()),
+        "nome": (Product.name.asc(),),
+        "menor_preco": (starting_price.asc(), Product.name.asc()),
+        "maior_preco": (starting_price.desc(), Product.name.asc()),
+    }
+
+    statement = statement.order_by(
+        *ordering_options.get(sort_by, ordering_options["recentes"])
     )
 
     if category_slug:

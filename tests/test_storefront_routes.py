@@ -8,6 +8,28 @@ from app.core.database import get_db
 from app.main import app
 
 
+def assert_shared_footer(html):
+    assert 'class="site-footer" id="contato"' in html
+    assert 'href="http://testserver/"' in html
+    assert "Estilo em movimento." in html
+    assert "TODOS OS DIREITOS RESERVADOS." in html
+
+
+def assert_shared_header(html):
+    expected_links = (
+        'href="http://testserver/"',
+        'href="http://testserver/catalogo"',
+        'href="http://testserver/#sobre"',
+        'href="http://testserver/carrinho"',
+        'href="http://testserver/#contato"',
+    )
+
+    for link in expected_links:
+        assert link in html
+
+    assert 'aria-label="Navegação principal"' in html
+
+
 @pytest.fixture
 def storefront_client():
     database = MagicMock()
@@ -32,6 +54,8 @@ def test_homepage_displays_category_links_and_images(storefront_client):
     response = client.get("/")
 
     assert response.status_code == 200
+    assert_shared_header(response.text)
+    assert_shared_footer(response.text)
 
     for category_slug in ("calcados", "vestuario", "acessorios"):
         assert f"/catalogo?categoria={category_slug}" in response.text
@@ -81,6 +105,7 @@ def test_catalog_filters_by_category(
         database,
         category_slug=category_slug,
         search=None,
+        sort_by="recentes",
     )
 
 
@@ -116,7 +141,53 @@ def test_catalog_applies_category_and_search_filters(
         database,
         category_slug="calcados",
         search="tenis",
+        sort_by="recentes",
     )
+
+
+@pytest.mark.parametrize(
+    ("requested_order", "expected_order"),
+    [
+        ("recentes", "recentes"),
+        ("nome", "nome"),
+        ("menor_preco", "menor_preco"),
+        ("maior_preco", "maior_preco"),
+        ("invalido", "recentes"),
+    ],
+)
+def test_catalog_applies_ordering_and_falls_back(
+    storefront_client,
+    monkeypatch,
+    requested_order,
+    expected_order,
+):
+    client, database = storefront_client
+    products_query = MagicMock(return_value=[])
+
+    monkeypatch.setattr(
+        main_module,
+        "list_active_categories",
+        lambda database: [],
+    )
+    monkeypatch.setattr(
+        main_module,
+        "list_public_products",
+        products_query,
+    )
+
+    response = client.get(
+        "/catalogo",
+        params={"ordem": requested_order},
+    )
+
+    assert response.status_code == 200
+    products_query.assert_called_once_with(
+        database,
+        category_slug=None,
+        search=None,
+        sort_by=expected_order,
+    )
+    assert f'<option value="{expected_order}" selected>' in response.text
 
 
 def test_catalog_without_filters_displays_empty_state(
@@ -133,11 +204,13 @@ def test_catalog_without_filters_displays_empty_state(
     monkeypatch.setattr(
         main_module,
         "list_public_products",
-        lambda database, category_slug, search: [],
+        lambda database, category_slug, search, sort_by: [],
     )
 
     response = client.get("/catalogo")
 
     assert response.status_code == 200
+    assert_shared_header(response.text)
+    assert_shared_footer(response.text)
     assert "Estamos preparando nossa seleção." in response.text
     assert "Nenhum produto encontrado." not in response.text

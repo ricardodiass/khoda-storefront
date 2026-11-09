@@ -44,12 +44,17 @@ def catalog_page(
     database: Annotated[Session, Depends(get_db)],
     categoria: str | None = None,
     busca: str | None = None,
+    ordem: str = "recentes",
 ):
+    allowed_orderings = {"recentes", "nome", "menor_preco", "maior_preco"}
+    selected_order = ordem if ordem in allowed_orderings else "recentes"
+
     categories = list_active_categories(database)
     products = list_public_products(
         database,
         category_slug=categoria,
         search=busca,
+        sort_by=selected_order,
     )
 
     return templates.TemplateResponse(
@@ -61,6 +66,7 @@ def catalog_page(
             "products": products,
             "selected_category": categoria,
             "search": busca,
+            "selected_order": selected_order,
         },
     )
 

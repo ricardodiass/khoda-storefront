@@ -8,20 +8,7 @@
     <link rel="stylesheet" href="{{ url_for('static', path='/css/storefront.css') }}">
 </head>
 <body>
-    <div class="announcement">
-        <span>KHODA</span>
-        <span>ESTILO EM MOVIMENTO</span>
-    </div>
-
-    <header class="site-header">
-        <a class="brand" href="/">KHODA<span>.</span></a>
-        <nav class="main-nav" aria-label="Navegação principal">
-            <a href="/">Início</a>
-            <a href="/catalogo">Produtos</a>
-            <a href="/#sobre">Sobre</a>
-        </nav>
-        <a class="header-link" href="/carrinho">Meu carrinho</a>
-    </header>
+    {% include "partials/site_header.html" %}
 
     <main class="cart-page">
         <div class="cart-heading">
@@ -148,10 +135,6 @@
         {% endif %}
     </main>
 
-    <footer class="site-footer">
-        <a class="brand footer-brand" href="/">KHODA<span>.</span></a>
-        <p>Estilo em movimento.</p>
-        <span class="footer-copy">© 2026 KHODA. TODOS OS DIREITOS RESERVADOS.</span>
-    </footer>
+    {% include "partials/site_footer.html" %}
 </body>
 </html>

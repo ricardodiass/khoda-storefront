@@ -1,0 +1,28 @@
+<div class="announcement">
+    <span>KHODA</span>
+    <span>ESTILO EM MOVIMENTO</span>
+</div>
+
+<header class="site-header">
+    <a
+        class="brand"
+        href="{{ url_for('storefront_home') }}"
+        aria-label="Khoda - Página inicial"
+    >
+        KHODA<span>.</span>
+    </a>
+
+    <nav class="main-nav" aria-label="Navegação principal">
+        <a href="{{ url_for('storefront_home') }}">Início</a>
+        <a href="{{ url_for('catalog_page') }}">Produtos</a>
+        <a href="{{ url_for('storefront_home') }}#sobre">Sobre</a>
+        <a href="{{ url_for('cart_page') }}">Carrinho</a>
+    </nav>
+
+    <a
+        class="header-link"
+        href="{{ url_for('storefront_home') }}#contato"
+    >
+        Contato <span>↗</span>
+    </a>
+</header>

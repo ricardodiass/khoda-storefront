@@ -46,6 +46,17 @@ def test_cart_page_displays_empty_cart(cart_client, monkeypatch):
     response = client.get("/carrinho")
 
     assert response.status_code == 200
+    assert 'aria-label="Navegação principal"' in response.text
+    for link in (
+        'href="http://testserver/"',
+        'href="http://testserver/catalogo"',
+        'href="http://testserver/#sobre"',
+        'href="http://testserver/carrinho"',
+        'href="http://testserver/#contato"',
+    ):
+        assert link in response.text
+    assert 'class="site-footer" id="contato"' in response.text
+    assert "TODOS OS DIREITOS RESERVADOS." in response.text
     assert "Seu carrinho está vazio." in response.text
     assert "Explorar produtos" in response.text
 
@@ -414,6 +425,17 @@ def test_product_page_displays_purchase_form(monkeypatch):
         response = client.get("/produto/tenis-demonstrativo")
 
     assert response.status_code == 200
+    assert 'aria-label="Navegação principal"' in response.text
+    for link in (
+        'href="http://testserver/"',
+        'href="http://testserver/catalogo"',
+        'href="http://testserver/#sobre"',
+        'href="http://testserver/carrinho"',
+        'href="http://testserver/#contato"',
+    ):
+        assert link in response.text
+    assert 'class="site-footer" id="contato"' in response.text
+    assert "TODOS OS DIREITOS RESERVADOS." in response.text
     assert "Tenis Demonstrativo" in response.text
     assert 'action="/carrinho/itens"' in response.text
     assert 'name="variant_id"' in response.text

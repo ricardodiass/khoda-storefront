@@ -8,22 +8,7 @@
     <link rel="stylesheet" href="{{ url_for('static', path='/css/storefront.css') }}">
 </head>
 <body>
-    <div class="announcement">
-        <span>KHODA</span>
-        <span>ESTILO EM MOVIMENTO</span>
-    </div>
-
-    <header class="site-header">
-        <a class="brand" href="/">KHODA<span>.</span></a>
-
-        <nav class="main-nav" aria-label="Navegação principal">
-            <a href="/">Início</a>
-            <a href="/catalogo">Produtos</a>
-            <a href="/#sobre">Sobre</a>
-        </nav>
-
-        <a class="header-link" href="/#contato">Contato <span>↗</span></a>
-    </header>
+    {% include "partials/site_header.html" %}
 
     <main class="catalog-page">
         <section class="catalog-heading">
@@ -55,6 +40,16 @@
                         {{ category.name }}
                     </option>
                     {% endfor %}
+                </select>
+            </label>
+
+            <label class="sort-field">
+                <span>Ordenar por</span>
+                <select name="ordem">
+                    <option value="recentes" {% if selected_order == "recentes" %}selected{% endif %}>Mais recentes</option>
+                    <option value="nome" {% if selected_order == "nome" %}selected{% endif %}>Nome: A–Z</option>
+                    <option value="menor_preco" {% if selected_order == "menor_preco" %}selected{% endif %}>Menor preço</option>
+                    <option value="maior_preco" {% if selected_order == "maior_preco" %}selected{% endif %}>Maior preço</option>
                 </select>
             </label>
 
@@ -124,10 +119,6 @@
         {% endif %}
     </main>
 
-    <footer class="site-footer" id="contato">
-        <a class="brand footer-brand" href="/">KHODA<span>.</span></a>
-        <p>Estilo em movimento.</p>
-        <span class="footer-copy">© 2026 KHODA. TODOS OS DIREITOS RESERVADOS.</span>
-    </footer>
+    {% include "partials/site_footer.html" %}
 </body>
 </html>

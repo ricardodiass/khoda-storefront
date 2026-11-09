@@ -12,23 +12,7 @@
     <link rel="stylesheet" href="{{ url_for('static', path='/css/storefront.css') }}">
 </head>
 <body>
-    <div class="announcement">
-        <span>KHODA</span>
-        <span>ESTILO EM MOVIMENTO</span>
-    </div>
-
-    <header class="site-header">
-        <a class="brand" href="/" aria-label="Khoda - Página inicial">KHODA<span>.</span></a>
-
-        <nav class="main-nav" aria-label="Navegação principal">
-            <a href="#inicio">Início</a>
-            <a href="#categorias">Categorias</a>
-            <a href="#novidades">Novidades</a>
-            <a href="#sobre">Sobre</a>
-        </nav>
-
-        <a class="header-link" href="#contato">Contato <span>↗</span></a>
-    </header>
+    {% include "partials/site_header.html" %}
 
     <main>
         <section class="hero" id="inicio">
@@ -135,10 +119,6 @@
         </section>
     </main>
 
-    <footer class="site-footer" id="contato">
-        <a class="brand footer-brand" href="/">KHODA<span>.</span></a>
-        <p>Estilo em movimento.</p>
-        <span class="footer-copy">© 2026 KHODA. TODOS OS DIREITOS RESERVADOS.</span>
-    </footer>
+    {% include "partials/site_footer.html" %}
 </body>
 </html>
