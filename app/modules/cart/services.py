@@ -130,6 +130,28 @@ def _validate_quantity(quantity: int) -> None:
         )
 
 
+def _public_variant_ids(
+    database: Session,
+    product_slug: str,
+) -> set[uuid.UUID]:
+    public_product = get_public_product(database, product_slug)
+
+    if public_product is None:
+        return set()
+
+    return {variant.id for variant in public_product[1]}
+
+
+def _is_variant_available(
+    database: Session,
+    variant: ProductVariant | None,
+) -> bool:
+    if variant is None or not variant.is_active or variant.product is None:
+        return False
+
+    return variant.id in _public_variant_ids(database, variant.product.slug)
+
+
 def add_cart_item(
     database: Session,
     cart_id: uuid.UUID,
@@ -146,16 +168,9 @@ def add_cart_item(
         .where(ProductVariant.id == variant_id)
     )
 
-    if variant is None or not variant.is_active:
-        raise CartProductUnavailableError("A variação selecionada não está disponível.")
-
-    public_product = get_public_product(database, variant.product.slug)
-
-    if public_product is None or not any(
-        item.id == variant_id for item in public_product[1]
-    ):
+    if not _is_variant_available(database, variant):
         raise CartProductUnavailableError(
-            "Este produto não está disponível para venda."
+            "Este produto ou variação não está disponível para venda."
         )
 
     item = database.scalar(
@@ -195,7 +210,27 @@ def list_cart_items(
         .order_by(CartItem.created_at, CartItem.id)
     )
 
-    return list(database.scalars(statement).unique().all())
+    items = list(database.scalars(statement).unique().all())
+    availability_cache: dict[str, set[uuid.UUID]] = {}
+
+    for item in items:
+        variant = getattr(item, "variant", None)
+
+        if variant is None or not variant.is_active or variant.product is None:
+            item.is_available = False
+            continue
+
+        product_slug = variant.product.slug
+
+        if product_slug not in availability_cache:
+            availability_cache[product_slug] = _public_variant_ids(
+                database,
+                product_slug,
+            )
+
+        item.is_available = variant.id in availability_cache[product_slug]
+
+    return items
 
 
 def update_cart_item_quantity(
@@ -219,6 +254,15 @@ def update_cart_item_quantity(
 
     if item is None:
         raise CartItemNotFoundError("Item não encontrado no carrinho.")
+
+    if quantity > item.quantity and not _is_variant_available(
+        database,
+        item.variant,
+    ):
+        raise CartProductUnavailableError(
+            "Este produto não está disponível para venda e não pode ter "
+            "a quantidade aumentada."
+        )
 
     item.quantity = quantity
     database.flush()
@@ -252,6 +296,10 @@ def remove_cart_item(
 
 def calculate_cart_subtotal(items: Sequence[CartItem]) -> Decimal:
     return sum(
-        (item.variant.price * item.quantity for item in items),
+        (
+            item.variant.price * item.quantity
+            for item in items
+            if getattr(item, "is_available", True)
+        ),
         start=Decimal("0.00"),
     )

@@ -37,7 +37,7 @@
         <div class="cart-layout">
             <section class="cart-items" aria-label="Itens do carrinho">
                 {% for item in items %}
-                <article class="cart-item">
+                <article class="cart-item{% if not item.is_available %} cart-item-unavailable{% endif %}">
                     <div class="cart-item-visual">
                         <span>K.</span>
                     </div>
@@ -45,6 +45,12 @@
                     <div class="cart-item-details">
                         <p class="cart-item-brand">KHODA</p>
                         <h2>{{ item.variant.product.name }}</h2>
+                        {% if not item.is_available %}
+                        <p class="cart-item-availability" role="status">
+                            Este produto não está mais disponível para venda.
+                            Você pode reduzir a quantidade ou removê-lo.
+                        </p>
+                        {% endif %}
                         <p class="cart-item-option">
                             Tamanho: {{ item.variant.size_system }}
                             {{ item.variant.size_value }}
@@ -52,9 +58,11 @@
                         <p class="cart-item-option">
                             Cor: {{ item.variant.color }}
                         </p>
+                        {% if item.is_available %}
                         <p class="cart-item-unit-price">
                             R$ {{ "%.2f"|format(item.variant.price)|replace(".", ",") }}
                         </p>
+                        {% endif %}
 
                         <div class="cart-item-actions">
                             <form
@@ -62,13 +70,14 @@
                                 method="post"
                                 class="cart-quantity-form"
                             >
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                                 <label for="quantity-{{ item.id }}">Quantidade</label>
                                 <input
                                     id="quantity-{{ item.id }}"
                                     type="number"
                                     name="quantity"
                                     min="1"
-                                    max="99"
+                                    max="{{ 99 if item.is_available else item.quantity }}"
                                     value="{{ item.quantity }}"
                                     required
                                 >
@@ -79,6 +88,7 @@
                                 action="{{ url_for('cart_remove_item', item_id=item.id) }}"
                                 method="post"
                             >
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                                 <button class="cart-remove-button" type="submit">
                                     Remover
                                 </button>
@@ -86,9 +96,15 @@
                         </div>
                     </div>
 
+                    {% if item.is_available %}
                     <p class="cart-item-total">
                         R$ {{ "%.2f"|format(item.variant.price * item.quantity)|replace(".", ",") }}
                     </p>
+                    {% else %}
+                    <p class="cart-item-total cart-item-unavailable-label">
+                        Indisponível
+                    </p>
+                    {% endif %}
                 </article>
                 {% endfor %}
             </section>

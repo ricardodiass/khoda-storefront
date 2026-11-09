@@ -71,6 +71,7 @@
                 {% endif %}
 
                 <form class="product-buy-form" action="/carrinho/itens" method="post">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <label for="variant_id">Escolha tamanho e cor</label>
                     <select id="variant_id" name="variant_id" required>
                         {% for variant in variants %}

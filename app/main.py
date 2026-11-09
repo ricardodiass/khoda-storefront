@@ -8,6 +8,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.csrf import get_or_create_csrf_token, set_csrf_cookie
 from app.core.database import engine, get_db
 from app.modules.cart.routes import router as cart_router
 from app.modules.catalog.storefront import (
@@ -81,7 +82,12 @@ def product_page(
     product, variants = result
     starting_price = min(variant.price for variant in variants)
 
-    return templates.TemplateResponse(
+    csrf_token, csrf_cookie_created = get_or_create_csrf_token(
+        request,
+        settings.csrf_secret_key.get_secret_value(),
+    )
+
+    response = templates.TemplateResponse(
         request=request,
         name="product.html",
         context={
@@ -89,8 +95,18 @@ def product_page(
             "product": product,
             "variants": variants,
             "starting_price": starting_price,
+            "csrf_token": csrf_token,
         },
     )
+
+    if csrf_cookie_created:
+        set_csrf_cookie(
+            response,
+            csrf_token,
+            settings.app_environment == "production",
+        )
+
+    return response
 
 
 @app.get("/health", tags=["Health"])

@@ -8,6 +8,11 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.csrf import (
+    get_or_create_csrf_token,
+    require_valid_csrf_token,
+    set_csrf_cookie,
+)
 from app.core.database import get_db
 from app.modules.cart.services import (
     CART_TTL,
@@ -77,7 +82,12 @@ def cart_page(
 
     items = list_cart_items(database, cart.id) if cart else []
 
-    return templates.TemplateResponse(
+    csrf_token, csrf_cookie_created = get_or_create_csrf_token(
+        request,
+        settings.csrf_secret_key.get_secret_value(),
+    )
+
+    response = templates.TemplateResponse(
         request=request,
         name="cart.html",
         context={
@@ -85,8 +95,18 @@ def cart_page(
             "items": items,
             "subtotal": calculate_cart_subtotal(items),
             "error": request.query_params.get("erro"),
+            "csrf_token": csrf_token,
         },
     )
+
+    if csrf_cookie_created:
+        set_csrf_cookie(
+            response,
+            csrf_token,
+            settings.app_environment == "production",
+        )
+
+    return response
 
 
 @router.post("/carrinho/itens", name="cart_add_item")
@@ -95,7 +115,13 @@ def cart_add_item(
     database: DatabaseDep,
     variant_id: Annotated[UUID, Form()],
     quantity: Annotated[int, Form()] = 1,
+    csrf_token: Annotated[str | None, Form()] = None,
 ):
+    require_valid_csrf_token(
+        request,
+        csrf_token,
+        settings.csrf_secret_key.get_secret_value(),
+    )
     try:
         cart, token, created = _get_or_create_cart(request, database)
 
@@ -131,7 +157,13 @@ def cart_update_item(
     item_id: UUID,
     database: DatabaseDep,
     quantity: Annotated[int, Form()],
+    csrf_token: Annotated[str | None, Form()] = None,
 ):
+    require_valid_csrf_token(
+        request,
+        csrf_token,
+        settings.csrf_secret_key.get_secret_value(),
+    )
     token = request.cookies.get(CART_COOKIE_NAME)
     cart = get_active_cart(database, token)
 
@@ -165,7 +197,13 @@ def cart_remove_item(
     request: Request,
     item_id: UUID,
     database: DatabaseDep,
+    csrf_token: Annotated[str | None, Form()] = None,
 ):
+    require_valid_csrf_token(
+        request,
+        csrf_token,
+        settings.csrf_secret_key.get_secret_value(),
+    )
     token = request.cookies.get(CART_COOKIE_NAME)
     cart = get_active_cart(database, token)
 

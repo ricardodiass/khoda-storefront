@@ -6,9 +6,14 @@ from unittest.mock import MagicMock
 import pytest
 from fastapi.testclient import TestClient
 
+from app.core.csrf import CSRF_COOKIE_NAME, generate_csrf_token
 from app.core.database import get_db
 from app.main import app
 from app.modules.cart import routes as cart_routes
+
+TEST_CSRF_TOKEN = generate_csrf_token(
+    cart_routes.settings.csrf_secret_key.get_secret_value()
+)
 
 
 @pytest.fixture
@@ -22,6 +27,7 @@ def cart_client():
     app.dependency_overrides[get_db] = override_database
 
     with TestClient(app) as client:
+        client.cookies.set(CSRF_COOKIE_NAME, TEST_CSRF_TOKEN)
         yield client, database
 
     app.dependency_overrides.clear()
@@ -59,7 +65,12 @@ def test_add_item_creates_cart_and_sets_cookie(cart_client, monkeypatch):
 
     response = client.post(
         "/carrinho/itens",
-        data={"variant_id": str(variant_id), "quantity": "2"},
+        data={
+            "variant_id": str(variant_id),
+            "quantity": "2",
+            "csrf_token": TEST_CSRF_TOKEN,
+        },
+        headers={"Origin": "http://testserver"},
         follow_redirects=False,
     )
 
@@ -101,7 +112,11 @@ def test_add_item_rejects_unavailable_product(cart_client, monkeypatch):
 
     response = client.post(
         "/carrinho/itens",
-        data={"variant_id": str(uuid.uuid4()), "quantity": "1"},
+        data={
+            "variant_id": str(uuid.uuid4()),
+            "quantity": "1",
+            "csrf_token": TEST_CSRF_TOKEN,
+        },
         follow_redirects=False,
     )
 
@@ -133,7 +148,8 @@ def test_update_cart_item_quantity_success(cart_client, monkeypatch):
 
     response = client.post(
         f"/carrinho/itens/{item_id}/quantidade",
-        data={"quantity": "4"},
+        data={"quantity": "4", "csrf_token": TEST_CSRF_TOKEN},
+        headers={"Origin": "http://testserver"},
         follow_redirects=False,
     )
 
@@ -173,7 +189,7 @@ def test_update_cart_item_quantity_rolls_back_on_error(
 
     response = client.post(
         f"/carrinho/itens/{uuid.uuid4()}/quantidade",
-        data={"quantity": "100"},
+        data={"quantity": "100", "csrf_token": TEST_CSRF_TOKEN},
         follow_redirects=False,
     )
 
@@ -204,6 +220,8 @@ def test_remove_cart_item_success(cart_client, monkeypatch):
 
     response = client.post(
         f"/carrinho/itens/{item_id}/remover",
+        data={"csrf_token": TEST_CSRF_TOKEN},
+        headers={"Referer": "http://testserver/carrinho"},
         follow_redirects=False,
     )
 
@@ -231,7 +249,7 @@ def test_update_item_rejects_missing_cart(cart_client, monkeypatch):
 
     response = client.post(
         f"/carrinho/itens/{uuid.uuid4()}/quantidade",
-        data={"quantity": "2"},
+        data={"quantity": "2", "csrf_token": TEST_CSRF_TOKEN},
         follow_redirects=False,
     )
 
@@ -250,6 +268,7 @@ def test_cart_page_displays_item_and_calculated_subtotal(
     item = SimpleNamespace(
         id=uuid.uuid4(),
         quantity=2,
+        is_available=True,
         variant=SimpleNamespace(
             product=SimpleNamespace(name="Tenis Demonstrativo"),
             size_system="BR",
@@ -279,6 +298,89 @@ def test_cart_page_displays_item_and_calculated_subtotal(
     assert "399,80" in response.text
     assert "Atualizar" in response.text
     assert "Remover" in response.text
+    assert f'value="{TEST_CSRF_TOKEN}"' in response.text
+
+
+def test_cart_page_displays_unavailable_product_without_subtotal(
+    cart_client,
+    monkeypatch,
+):
+    client, database = cart_client
+    cart = SimpleNamespace(id=uuid.uuid4())
+
+    item = SimpleNamespace(
+        id=uuid.uuid4(),
+        quantity=3,
+        is_available=False,
+        variant=SimpleNamespace(
+            product=SimpleNamespace(name="Produto Indisponível"),
+            size_system="BR",
+            size_value=Decimal("40.00"),
+            color="Preto",
+            price=Decimal("149.90"),
+        ),
+    )
+
+    monkeypatch.setattr(
+        cart_routes,
+        "get_active_cart",
+        lambda database, token: cart,
+    )
+    monkeypatch.setattr(
+        cart_routes,
+        "list_cart_items",
+        lambda database, cart_id: [item],
+    )
+
+    response = client.get("/carrinho")
+
+    assert response.status_code == 200
+    assert "Produto Indisponível" in response.text
+    assert "Este produto não está mais disponível para venda." in response.text
+    assert "Você pode reduzir a quantidade ou removê-lo." in response.text
+    assert 'max="3"' in response.text
+    assert 'value="3"' in response.text
+    assert "Indisponível" in response.text
+    assert "0,00" in response.text
+    assert "Remover" in response.text
+    assert "149,90" not in response.text
+
+
+@pytest.mark.parametrize("action", ["add", "update", "remove"])
+@pytest.mark.parametrize(
+    "submitted_token",
+    [None, "A" * 87],
+    ids=["missing-token", "invalid-token"],
+)
+def test_cart_mutations_reject_invalid_csrf_token(
+    cart_client,
+    action,
+    submitted_token,
+):
+    client, database = cart_client
+
+    if action == "add":
+        url = "/carrinho/itens"
+        data = {
+            "variant_id": str(uuid.uuid4()),
+            "quantity": "1",
+        }
+    elif action == "update":
+        url = f"/carrinho/itens/{uuid.uuid4()}/quantidade"
+        data = {"quantity": "1"}
+    else:
+        url = f"/carrinho/itens/{uuid.uuid4()}/remover"
+        data = {}
+
+    if submitted_token is not None:
+        data["csrf_token"] = submitted_token
+
+    response = client.post(url, data=data, follow_redirects=False)
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == "Token CSRF inválido ou ausente."
+    database.commit.assert_not_called()
+    database.rollback.assert_not_called()
 
 
 def test_product_page_displays_purchase_form(monkeypatch):
@@ -317,3 +419,49 @@ def test_product_page_displays_purchase_form(monkeypatch):
     assert 'name="variant_id"' in response.text
     assert str(variant_id) in response.text
     assert "Adicionar ao carrinho" in response.text
+    assert 'name="csrf_token"' in response.text
+    assert CSRF_COOKIE_NAME in response.headers.get("set-cookie", "")
+
+
+@pytest.mark.parametrize("action", ["add", "update", "remove"])
+@pytest.mark.parametrize(
+    "header,value",
+    [
+        ("Origin", "https://attacker.example"),
+        ("Referer", "https://attacker.example/page"),
+    ],
+    ids=["external-origin", "external-referer"],
+)
+def test_cart_mutations_reject_external_origins(
+    cart_client,
+    action,
+    header,
+    value,
+):
+    client, database = cart_client
+
+    if action == "add":
+        url = "/carrinho/itens"
+        data = {
+            "variant_id": str(uuid.uuid4()),
+            "quantity": "1",
+            "csrf_token": TEST_CSRF_TOKEN,
+        }
+    elif action == "update":
+        url = f"/carrinho/itens/{uuid.uuid4()}/quantidade"
+        data = {"quantity": "1", "csrf_token": TEST_CSRF_TOKEN}
+    else:
+        url = f"/carrinho/itens/{uuid.uuid4()}/remover"
+        data = {"csrf_token": TEST_CSRF_TOKEN}
+
+    response = client.post(
+        url,
+        data=data,
+        headers={header: value},
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == "Origem da requisição não permitida."
+    database.commit.assert_not_called()
+    database.rollback.assert_not_called()

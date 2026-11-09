@@ -313,14 +313,24 @@ def test_add_cart_item_rejects_product_without_public_approval(monkeypatch):
     database.flush.assert_not_called()
 
 
-def test_update_cart_item_quantity_changes_quantity():
+def test_update_cart_item_quantity_changes_quantity(monkeypatch):
+    from app.modules.cart import services as cart_services
     from app.modules.cart.services import update_cart_item_quantity
 
     database = MagicMock()
     cart = _make_service_cart()
-    item = SimpleNamespace(quantity=2)
+    item = SimpleNamespace(
+        quantity=2,
+        variant=_make_service_variant(),
+    )
 
     database.scalar.side_effect = [cart, item]
+
+    monkeypatch.setattr(
+        cart_services,
+        "_is_variant_available",
+        lambda database, variant: True,
+    )
 
     result = update_cart_item_quantity(
         database,
@@ -362,7 +372,9 @@ def test_remove_cart_item_deletes_line():
 
     database = MagicMock()
     cart = _make_service_cart()
-    item = SimpleNamespace()
+    item = SimpleNamespace(
+        variant=_make_service_variant(active=False),
+    )
 
     database.scalar.side_effect = [cart, item]
 
@@ -410,3 +422,134 @@ def test_list_cart_items_returns_database_items():
     result = list_cart_items(database, __import__("uuid").uuid4())
 
     assert result == items
+
+
+def test_calculate_cart_subtotal_excludes_unavailable_items():
+    available_item = SimpleNamespace(
+        variant=SimpleNamespace(price=Decimal("100.00")),
+        quantity=2,
+        is_available=True,
+    )
+    unavailable_item = SimpleNamespace(
+        variant=SimpleNamespace(price=Decimal("49.90")),
+        quantity=3,
+        is_available=False,
+    )
+
+    result = calculate_cart_subtotal([available_item, unavailable_item])
+
+    assert result == Decimal("200.00")
+
+
+def test_list_cart_items_marks_unavailable_variants(monkeypatch):
+    from uuid import uuid4
+
+    from app.modules.cart import services as cart_services
+    from app.modules.cart.services import list_cart_items
+
+    database = MagicMock()
+    product = SimpleNamespace(slug="produto-teste")
+
+    available_variant = SimpleNamespace(
+        id=uuid4(),
+        is_active=True,
+        product=product,
+    )
+    unavailable_variant = SimpleNamespace(
+        id=uuid4(),
+        is_active=True,
+        product=product,
+    )
+    inactive_variant = SimpleNamespace(
+        id=uuid4(),
+        is_active=False,
+        product=product,
+    )
+
+    items = [
+        SimpleNamespace(variant=available_variant),
+        SimpleNamespace(variant=unavailable_variant),
+        SimpleNamespace(variant=inactive_variant),
+    ]
+
+    database.scalars.return_value.unique.return_value.all.return_value = items
+
+    lookup = MagicMock(return_value={available_variant.id})
+    monkeypatch.setattr(cart_services, "_public_variant_ids", lookup)
+
+    result = list_cart_items(database, uuid4())
+
+    assert result == items
+    assert [item.is_available for item in result] == [True, False, False]
+    lookup.assert_called_once_with(database, "produto-teste")
+
+
+def test_update_rejects_quantity_increase_for_unavailable_product(monkeypatch):
+    from app.modules.cart import services as cart_services
+    from app.modules.cart.services import (
+        CartProductUnavailableError,
+        update_cart_item_quantity,
+    )
+
+    database = MagicMock()
+    cart = _make_service_cart()
+    item = SimpleNamespace(
+        quantity=2,
+        variant=_make_service_variant(),
+    )
+
+    database.scalar.side_effect = [cart, item]
+
+    availability = MagicMock(return_value=False)
+    monkeypatch.setattr(
+        cart_services,
+        "_is_variant_available",
+        availability,
+    )
+
+    with pytest.raises(CartProductUnavailableError):
+        update_cart_item_quantity(
+            database,
+            cart.id,
+            __import__("uuid").uuid4(),
+            3,
+            now=NOW,
+        )
+
+    assert item.quantity == 2
+    availability.assert_called_once_with(database, item.variant)
+    database.flush.assert_not_called()
+
+
+def test_update_allows_quantity_reduction_for_unavailable_product(monkeypatch):
+    from app.modules.cart import services as cart_services
+    from app.modules.cart.services import update_cart_item_quantity
+
+    database = MagicMock()
+    cart = _make_service_cart()
+    item = SimpleNamespace(
+        quantity=2,
+        variant=_make_service_variant(),
+    )
+
+    database.scalar.side_effect = [cart, item]
+
+    availability = MagicMock(return_value=False)
+    monkeypatch.setattr(
+        cart_services,
+        "_is_variant_available",
+        availability,
+    )
+
+    result = update_cart_item_quantity(
+        database,
+        cart.id,
+        __import__("uuid").uuid4(),
+        1,
+        now=NOW,
+    )
+
+    assert result is item
+    assert item.quantity == 1
+    availability.assert_not_called()
+    database.flush.assert_called_once()

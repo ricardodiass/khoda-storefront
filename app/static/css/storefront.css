@@ -1261,3 +1261,23 @@ a {
         flex-wrap: wrap;
     }
 }
+
+
+.cart-item-unavailable {
+    opacity: 0.85;
+}
+
+.cart-item-availability {
+    margin: 12px 0;
+    padding: 10px 12px;
+    border: 1px solid #e2d6bd;
+    background: #fbf8f0;
+    color: #6f5b36;
+    font-size: 11px;
+    line-height: 1.7;
+}
+
+.cart-item-unavailable-label {
+    color: #8a4545;
+    font-size: 11px;
+}
