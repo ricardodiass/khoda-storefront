@@ -108,6 +108,9 @@ def test_homepage_displays_category_links_and_images(storefront_client):
     ):
         assert image in response.text
 
+    assert response.text.count('width="627"') == 4
+    assert response.text.count('height="627"') == 4
+
 
 @pytest.mark.parametrize(
     "category_slug",
