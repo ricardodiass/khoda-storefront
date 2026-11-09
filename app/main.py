@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.csrf import get_or_create_csrf_token, set_csrf_cookie
 from app.core.database import engine, get_db
+from app.core.middleware import SelectiveGZipMiddleware
 from app.modules.cart.routes import router as cart_router
 from app.modules.catalog.storefront import (
     get_public_product,
@@ -24,6 +25,8 @@ app = FastAPI(
     version=settings.app_version,
     debug=settings.app_debug,
 )
+
+app.add_middleware(SelectiveGZipMiddleware, minimum_size=500)
 
 mimetypes.add_type("image/webp", ".webp")
 

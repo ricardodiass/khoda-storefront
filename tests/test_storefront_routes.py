@@ -268,3 +268,49 @@ def test_catalog_without_filters_displays_empty_state(
     assert_shared_footer(response.text)
     assert "Estamos preparando nossa seleção." in response.text
     assert "Nenhum produto encontrado." not in response.text
+
+
+def test_homepage_response_uses_gzip(storefront_client):
+    client, _ = storefront_client
+
+    response = client.get(
+        "/",
+        headers={"Accept-Encoding": "gzip"},
+    )
+
+    assert response.status_code == 200
+    assert response.headers.get("content-encoding") == "gzip"
+    assert "accept-encoding" in response.headers.get("vary", "").lower()
+    assert "<!DOCTYPE html>" in response.text
+
+
+def test_css_response_uses_gzip(storefront_client):
+    client, _ = storefront_client
+
+    response = client.get(
+        "/static/css/storefront.css",
+        headers={"Accept-Encoding": "gzip"},
+    )
+
+    assert response.status_code == 200
+    assert response.headers.get("content-encoding") == "gzip"
+    assert response.headers["content-type"].startswith("text/css")
+    assert response.headers["cache-control"] == (
+        "public, max-age=3600, must-revalidate"
+    )
+
+
+def test_webp_images_are_not_recompressed(storefront_client):
+    client, _ = storefront_client
+
+    response = client.get(
+        "/static/images/hero-editorial.webp",
+        headers={"Accept-Encoding": "gzip"},
+    )
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("image/webp")
+    assert "content-encoding" not in response.headers
+    assert response.headers["cache-control"] == (
+        "public, max-age=3600, must-revalidate"
+    )
