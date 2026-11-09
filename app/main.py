@@ -1,6 +1,7 @@
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Request, status
+from fastapi.responses import PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import text
@@ -113,6 +114,19 @@ def product_page(
         )
 
     return response
+
+
+@app.get(
+    "/robots.txt",
+    response_class=PlainTextResponse,
+    tags=["SEO"],
+    include_in_schema=False,
+)
+def robots_txt() -> str:
+    return """User-agent: *
+Allow: /
+Disallow: /health
+"""
 
 
 @app.get("/health", tags=["Health"])

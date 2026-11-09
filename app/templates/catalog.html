@@ -3,14 +3,23 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', path='/favicon.svg') }}">
     <meta name="description" content="Explore o catálogo de produtos da Khoda.">
+    <meta property="og:site_name" content="Khoda">
+    <meta property="og:locale" content="pt_BR">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Catálogo | Khoda">
+    <meta property="og:description" content="Explore o catálogo de produtos da Khoda.">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="Catálogo | Khoda">
+    <meta name="twitter:description" content="Explore o catálogo de produtos da Khoda.">
     <title>Catálogo | Khoda</title>
     <link rel="stylesheet" href="{{ url_for('static', path='/css/storefront.css') }}">
 </head>
 <body>
     {% include "partials/site_header.html" %}
 
-    <main class="catalog-page">
+    <main id="main-content" tabindex="-1" class="catalog-page">
         <section class="catalog-heading">
             <p class="eyebrow">KHODA / LOJA</p>
             <h1>Catálogo<span>.</span></h1>

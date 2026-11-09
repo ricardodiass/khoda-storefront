@@ -3,18 +3,26 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', path='/favicon.svg') }}">
     <meta
         name="description"
         content="Khoda: uma curadoria de tênis, roupas e acessórios para acompanhar seu estilo."
     >
-    <meta name="theme-color" content="#ffffff">
+    <meta property="og:site_name" content="Khoda">
+    <meta property="og:locale" content="pt_BR">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Khoda | Estilo em movimento">
+    <meta property="og:description" content="Khoda: uma curadoria de tênis, roupas e acessórios para acompanhar seu estilo.">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="Khoda | Estilo em movimento">
+    <meta name="twitter:description" content="Khoda: uma curadoria de tênis, roupas e acessórios para acompanhar seu estilo.">
     <title>Khoda | Estilo em movimento</title>
     <link rel="stylesheet" href="{{ url_for('static', path='/css/storefront.css') }}">
 </head>
 <body>
     {% include "partials/site_header.html" %}
 
-    <main>
+    <main id="main-content" tabindex="-1">
         <section class="hero" id="inicio">
             <div class="hero-copy">
                 <p class="eyebrow">KHODA / CURADORIA CONTEMPORÂNEA</p>

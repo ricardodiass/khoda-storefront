@@ -15,6 +15,13 @@ def assert_shared_footer(html):
     assert "TODOS OS DIREITOS RESERVADOS." in html
 
 
+def assert_skip_link(html):
+    assert (
+        '<a class="skip-link" href="#main-content">Pular para o conteúdo</a>'
+    ) in html
+    assert 'id="main-content" tabindex="-1"' in html
+
+
 def assert_shared_header(html):
     expected_links = (
         'href="http://testserver/"',
@@ -54,6 +61,10 @@ def test_homepage_displays_category_links_and_images(storefront_client):
     response = client.get("/")
 
     assert response.status_code == 200
+    assert 'property="og:site_name" content="Khoda"' in response.text
+    assert 'property="og:title" content="Khoda | Estilo em movimento"' in response.text
+    assert 'name="twitter:card" content="summary"' in response.text
+    assert_skip_link(response.text)
     assert_shared_header(response.text)
     assert_shared_footer(response.text)
 
@@ -210,6 +221,17 @@ def test_catalog_without_filters_displays_empty_state(
     response = client.get("/catalogo")
 
     assert response.status_code == 200
+    assert (
+        '<meta name="description" content="Explore o catálogo de produtos da Khoda.">'
+        in response.text
+    )
+    assert 'property="og:title" content="Catálogo | Khoda"' in response.text
+    assert (
+        'property="og:description" content="Explore o catálogo de produtos da Khoda."'
+        in response.text
+    )
+    assert 'name="twitter:card" content="summary"' in response.text
+    assert_skip_link(response.text)
     assert_shared_header(response.text)
     assert_shared_footer(response.text)
     assert "Estamos preparando nossa seleção." in response.text

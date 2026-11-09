@@ -11,6 +11,14 @@ from app.core.database import get_db
 from app.main import app
 from app.modules.cart import routes as cart_routes
 
+
+def assert_skip_link(html):
+    assert (
+        '<a class="skip-link" href="#main-content">Pular para o conteúdo</a>'
+    ) in html
+    assert 'id="main-content" tabindex="-1"' in html
+
+
 TEST_CSRF_TOKEN = generate_csrf_token(
     cart_routes.settings.csrf_secret_key.get_secret_value()
 )
@@ -46,6 +54,8 @@ def test_cart_page_displays_empty_cart(cart_client, monkeypatch):
     response = client.get("/carrinho")
 
     assert response.status_code == 200
+    assert '<meta name="robots" content="noindex, nofollow">' in response.text
+    assert_skip_link(response.text)
     assert 'aria-label="Navegação principal"' in response.text
     for link in (
         'href="http://testserver/"',
@@ -425,6 +435,11 @@ def test_product_page_displays_purchase_form(monkeypatch):
         response = client.get("/produto/tenis-demonstrativo")
 
     assert response.status_code == 200
+    assert '<meta name="description" content="Design contemporaneo.">' in response.text
+    assert 'property="og:title" content="Tenis Demonstrativo | Khoda"' in response.text
+    assert 'property="og:description" content="Design contemporaneo."' in response.text
+    assert 'name="twitter:title" content="Tenis Demonstrativo | Khoda"' in response.text
+    assert_skip_link(response.text)
     assert 'aria-label="Navegação principal"' in response.text
     for link in (
         'href="http://testserver/"',
