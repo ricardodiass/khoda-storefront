@@ -165,67 +165,67 @@ a {
     letter-spacing: 1.5px;
 }
 
+
 .hero-visual {
     position: relative;
-    min-height: 440px;
+    min-height: 460px;
     overflow: hidden;
-    background:
-        radial-gradient(ellipse at 68% 47%, #ffffff 0, transparent 33%),
-        linear-gradient(145deg, #eeeeeb 0%, #e2e2de 48%, #f3f3f0 100%);
+    isolation: isolate;
+    background: #d8d5cf;
+}
+
+.hero-image {
+    position: absolute;
+    z-index: 0;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+}
+
+.hero-visual::after {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    background: linear-gradient(
+        180deg,
+        rgba(0, 0, 0, 0.34) 0%,
+        transparent 30%,
+        transparent 65%,
+        rgba(0, 0, 0, 0.48) 100%
+    );
+    content: "";
 }
 
 .hero-visual-top {
     position: absolute;
+    z-index: 2;
     top: 24px;
     right: 25px;
     left: 25px;
     display: flex;
     justify-content: space-between;
-    color: #777772;
+    color: #ffffff;
     font-size: 8px;
     font-weight: 600;
     letter-spacing: 1.5px;
-}
-
-.hero-mark {
-    position: absolute;
-    z-index: 2;
-    top: 50%;
-    left: 50%;
-    color: rgba(25, 25, 25, 0.88);
-    font-family: var(--font-heading);
-    font-size: clamp(150px, 24vw, 270px);
-    font-weight: 800;
-    letter-spacing: -22px;
-    transform: translate(-55%, -55%);
-}
-
-.hero-mark span {
-    color: #999993;
-}
-
-.hero-circle {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: 250px;
-    height: 250px;
-    border: 1px solid rgba(20, 20, 20, 0.13);
-    border-radius: 50%;
-    transform: translate(-50%, -50%);
+    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.25);
 }
 
 .hero-caption {
     position: absolute;
+    z-index: 2;
     right: 25px;
     bottom: 22px;
     left: 25px;
     display: flex;
     justify-content: space-between;
-    color: #686863;
+    color: #ffffff;
     font-size: 8px;
     font-weight: 600;
     letter-spacing: 1.4px;
+    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.35);
 }
 
 .section {
@@ -261,15 +261,17 @@ a {
     gap: 17px;
 }
 
+
 .category-card {
     position: relative;
-    min-height: 340px;
+    min-height: 360px;
     padding: 24px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
     overflow: hidden;
-    background: var(--off-white);
+    isolation: isolate;
+    background: #dedbd5;
     transition: transform 0.25s ease;
 }
 
@@ -277,38 +279,44 @@ a {
     transform: translateY(-5px);
 }
 
-.category-sneakers {
-    background: #f0f0ed;
+.category-card::after {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    background: linear-gradient(
+        180deg,
+        rgba(0, 0, 0, 0.25) 0%,
+        transparent 35%,
+        rgba(0, 0, 0, 0.58) 100%
+    );
+    content: "";
+    pointer-events: none;
 }
 
-.category-clothing {
-    background: #eaeae7;
+.category-image {
+    position: absolute;
+    z-index: 0;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.45s ease;
 }
 
-.category-accessories {
-    background: #f3f2ef;
+.category-card:hover .category-image {
+    transform: scale(1.04);
 }
 
 .category-number {
     position: relative;
     z-index: 2;
-    color: #777772;
+    color: rgba(255, 255, 255, 0.9);
     font-size: 8px;
     font-weight: 600;
     letter-spacing: 1.5px;
+    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.25);
 }
 
-.category-symbol {
-    position: absolute;
-    top: 44px;
-    left: 50%;
-    color: rgba(20, 20, 20, 0.07);
-    font-family: var(--font-heading);
-    font-size: 225px;
-    font-weight: 800;
-    line-height: 1;
-    transform: translateX(-50%);
-}
 
 .category-bottom {
     position: relative;
@@ -316,6 +324,8 @@ a {
     display: flex;
     align-items: end;
     justify-content: space-between;
+    color: #ffffff;
+    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.25);
 }
 
 .category-bottom strong,
@@ -331,11 +341,12 @@ a {
 
 .category-bottom small {
     margin-top: 6px;
-    color: var(--gray);
+    color: rgba(255, 255, 255, 0.88);
     font-size: 10px;
 }
 
 .category-arrow {
+    color: #ffffff;
     font-size: 23px;
 }
 

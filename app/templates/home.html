@@ -45,13 +45,17 @@
                 <p class="hero-index">01 — UMA NOVA FORMA DE EXPRESSÃO</p>
             </div>
 
-            <div class="hero-visual" aria-label="Composição visual da marca Khoda">
+            <div class="hero-visual">
+                <img
+                    class="hero-image"
+                    src="{{ url_for('static', path='/images/hero-editorial.webp') }}"
+                    alt="Tênis preto apresentado em uma composição editorial de estúdio."
+                    fetchpriority="high"
+                >
                 <div class="hero-visual-top">
                     <span>KHODA STUDIO</span>
                     <span>BR / 001</span>
                 </div>
-                <div class="hero-mark">K<span>.</span></div>
-                <div class="hero-circle"></div>
                 <div class="hero-caption">
                     <span>DESIGN</span>
                     <span>IDENTIDADE</span>
@@ -72,9 +76,9 @@
             </div>
 
             <div class="category-grid">
-                <a class="category-card category-sneakers" href="#novidades">
+                <a class="category-card category-sneakers" href="/catalogo?categoria=calcados">
                     <span class="category-number">01 / CALÇADOS</span>
-                    <span class="category-symbol">S</span>
+                    <img class="category-image" src="{{ url_for('static', path='/images/category-sneakers.webp') }}" alt="" loading="lazy" decoding="async">
                     <span class="category-bottom">
                         <span>
                             <strong>Tênis</strong>
@@ -84,9 +88,9 @@
                     </span>
                 </a>
 
-                <a class="category-card category-clothing" href="#novidades">
+                <a class="category-card category-clothing" href="/catalogo?categoria=vestuario">
                     <span class="category-number">02 / VESTUÁRIO</span>
-                    <span class="category-symbol">R</span>
+                    <img class="category-image" src="{{ url_for('static', path='/images/category-clothing.webp') }}" alt="" loading="lazy" decoding="async">
                     <span class="category-bottom">
                         <span>
                             <strong>Roupas</strong>
@@ -96,9 +100,9 @@
                     </span>
                 </a>
 
-                <a class="category-card category-accessories" href="#novidades">
+                <a class="category-card category-accessories" href="/catalogo?categoria=acessorios">
                     <span class="category-number">03 / COMPLEMENTOS</span>
-                    <span class="category-symbol">A</span>
+                    <img class="category-image" src="{{ url_for('static', path='/images/category-accessories.webp') }}" alt="" loading="lazy" decoding="async">
                     <span class="category-bottom">
                         <span>
                             <strong>Acessórios</strong>
