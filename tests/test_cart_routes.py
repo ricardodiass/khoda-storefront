@@ -17,6 +17,11 @@ def assert_skip_link(html):
         '<a class="skip-link" href="#main-content">Pular para o conteúdo</a>'
     ) in html
     assert 'id="main-content" tabindex="-1"' in html
+    assert ('<link rel="preconnect" href="https://fonts.googleapis.com">') in html
+    assert (
+        '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
+    ) in html
+    assert "fonts.googleapis.com/css2?family=DM+Sans" in html
 
 
 TEST_CSRF_TOKEN = generate_csrf_token(

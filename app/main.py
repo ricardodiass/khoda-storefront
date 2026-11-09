@@ -1,3 +1,4 @@
+import mimetypes
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Request, status
@@ -23,6 +24,22 @@ app = FastAPI(
     version=settings.app_version,
     debug=settings.app_debug,
 )
+
+mimetypes.add_type("image/webp", ".webp")
+
+
+@app.middleware("http")
+async def add_static_cache_headers(request: Request, call_next):
+    response = await call_next(request)
+
+    if request.url.path.startswith("/static/"):
+        response.headers.setdefault(
+            "Cache-Control",
+            "public, max-age=3600, must-revalidate",
+        )
+
+    return response
+
 
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 templates = Jinja2Templates(directory="app/templates")

@@ -20,6 +20,11 @@ def assert_skip_link(html):
         '<a class="skip-link" href="#main-content">Pular para o conteúdo</a>'
     ) in html
     assert 'id="main-content" tabindex="-1"' in html
+    assert ('<link rel="preconnect" href="https://fonts.googleapis.com">') in html
+    assert (
+        '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
+    ) in html
+    assert "fonts.googleapis.com/css2?family=DM+Sans" in html
 
 
 def assert_shared_header(html):
@@ -53,6 +58,30 @@ def storefront_client():
     finally:
         app.dependency_overrides.clear()
         app.dependency_overrides.update(previous)
+
+
+def test_static_assets_use_correct_content_type_and_cache_headers(
+    storefront_client,
+):
+    client, _ = storefront_client
+
+    response = client.get("/static/images/hero-editorial.webp")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("image/webp")
+    assert response.headers["cache-control"] == (
+        "public, max-age=3600, must-revalidate"
+    )
+    assert "etag" in response.headers
+
+    css_response = client.get("/static/css/storefront.css")
+
+    assert css_response.status_code == 200
+    assert css_response.headers["content-type"].startswith("text/css")
+    assert "@import" not in css_response.text
+    assert css_response.headers["cache-control"] == (
+        "public, max-age=3600, must-revalidate"
+    )
 
 
 def test_homepage_displays_category_links_and_images(storefront_client):
