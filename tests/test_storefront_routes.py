@@ -1,3 +1,4 @@
+import re
 from decimal import Decimal
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -46,6 +47,8 @@ def assert_shared_header(html):
     assert '<details class="mobile-menu">' in html
     assert '<summary aria-label="Abrir ou fechar menu">' in html
     assert '<nav class="mobile-menu-panel" aria-label="Navegação móvel">' in html
+    assert "↗\ufe0e" in html
+    assert re.search(r"[↗←](?!\ufe0e)", html) is None
 
 
 @pytest.fixture
@@ -105,6 +108,8 @@ def test_homepage_displays_category_links_and_images(storefront_client):
 
     for category_slug in ("calcados", "vestuario", "acessorios"):
         assert f"/catalogo?categoria={category_slug}" in response.text
+
+    assert response.text.count("↗\ufe0e") == 6
 
     for image in (
         "hero-editorial.webp",

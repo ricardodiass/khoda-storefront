@@ -1,3 +1,4 @@
+import re
 import uuid
 from decimal import Decimal
 from types import SimpleNamespace
@@ -74,6 +75,8 @@ def test_cart_page_displays_empty_cart(cart_client, monkeypatch):
     assert "TODOS OS DIREITOS RESERVADOS." in response.text
     assert "Seu carrinho está vazio." in response.text
     assert "Explorar produtos" in response.text
+    assert response.text.count("↗\ufe0e") == 3
+    assert re.search(r"[↗←](?!\ufe0e)", response.text) is None
 
 
 def test_add_item_creates_cart_and_sets_cookie(cart_client, monkeypatch):
@@ -461,6 +464,8 @@ def test_product_page_displays_purchase_form(monkeypatch):
     assert 'name="variant_id"' in response.text
     assert str(variant_id) in response.text
     assert "Adicionar ao carrinho" in response.text
+    assert "←\ufe0e" in response.text
+    assert re.search(r"[↗←](?!\ufe0e)", response.text) is None
     assert 'name="csrf_token"' in response.text
     assert CSRF_COOKIE_NAME in response.headers.get("set-cookie", "")
 
