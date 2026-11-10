@@ -27,4 +27,26 @@
     >
         Contato <span>↗</span>
     </a>
+
+    <div class="mobile-header-actions">
+        <a class="mobile-cart-link" href="{{ url_for('cart_page') }}">Carrinho</a>
+        <details class="mobile-menu">
+            <summary aria-label="Abrir ou fechar menu">
+                <span class="mobile-menu-icon" aria-hidden="true">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </span>
+            </summary>
+            <nav class="mobile-menu-panel" aria-label="Navegação móvel">
+                <a href="{{ url_for('storefront_home') }}">Início</a>
+                <a href="{{ url_for('catalog_page') }}">Produtos</a>
+                <a href="{{ url_for('storefront_home') }}#sobre">Sobre</a>
+                <a href="{{ url_for('cart_page') }}">Carrinho</a>
+                <a href="{{ url_for('storefront_home') }}#contato">
+                    Contato <span>↗</span>
+                </a>
+            </nav>
+        </details>
+    </div>
 </header>

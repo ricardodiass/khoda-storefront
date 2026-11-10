@@ -1,3 +1,5 @@
+from decimal import Decimal
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
@@ -40,6 +42,10 @@ def assert_shared_header(html):
         assert link in html
 
     assert 'aria-label="Navegação principal"' in html
+    assert 'class="mobile-cart-link"' in html
+    assert '<details class="mobile-menu">' in html
+    assert '<summary aria-label="Abrir ou fechar menu">' in html
+    assert '<nav class="mobile-menu-panel" aria-label="Navegação móvel">' in html
 
 
 @pytest.fixture
@@ -268,6 +274,44 @@ def test_catalog_without_filters_displays_empty_state(
     assert_shared_footer(response.text)
     assert "Estamos preparando nossa seleção." in response.text
     assert "Nenhum produto encontrado." not in response.text
+
+
+def test_catalog_product_media_links_to_product_page(
+    storefront_client,
+    monkeypatch,
+):
+    client, database = storefront_client
+    product = SimpleNamespace(
+        slug="tenis-demonstrativo",
+        name="Tênis Demonstrativo",
+        brand=SimpleNamespace(name="Khoda Studio"),
+        category=SimpleNamespace(name="Calçados"),
+        short_description="Descrição de teste.",
+    )
+
+    monkeypatch.setattr(
+        main_module,
+        "list_active_categories",
+        lambda database: [],
+    )
+    monkeypatch.setattr(
+        main_module,
+        "list_public_products",
+        lambda database, category_slug, search, sort_by: [
+            (product, Decimal("299.90")),
+        ],
+    )
+
+    response = client.get("/catalogo")
+
+    assert response.status_code == 200
+    assert 'href="http://testserver/produto/tenis-demonstrativo"' in response.text
+    assert 'aria-label="Ver Tênis Demonstrativo"' in response.text
+    assert 'class="catalog-product-media-link"' in response.text
+    assert "KHODA / PRODUCT" in response.text
+    assert "IMAGEM EM PREPARAÇÃO" in response.text
+    assert "Tênis Demonstrativo" in response.text
+    assert "A partir de R$ 299,90" in response.text
 
 
 def test_homepage_response_uses_gzip(storefront_client):

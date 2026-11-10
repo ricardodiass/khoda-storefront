@@ -58,10 +58,11 @@
                 </p>
                 {% endif %}
 
+                {% set selected_variant = variants|min(attribute="price") %}
                 <p class="product-starting-price">
-                    A partir de
-                    <strong>
-                        R$ {{ "%.2f"|format(starting_price)|replace(".", ",") }}
+                    <span id="selected-variant-price-label">A partir de</span>
+                    <strong id="selected-variant-price" aria-live="polite">
+                        R$ {{ "%.2f"|format(selected_variant.price)|replace(".", ",") }}
                     </strong>
                 </p>
 
@@ -74,27 +75,85 @@
 
                 <form class="product-buy-form" action="/carrinho/itens" method="post">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                    <label for="variant_id">Escolha tamanho e cor</label>
-                    <select id="variant_id" name="variant_id" required>
-                        {% for variant in variants %}
-                        <option value="{{ variant.id }}">
-                            {{ variant.size_system }} {{ variant.size_value }}
-                            — {{ variant.color }}
-                            — R$ {{ "%.2f"|format(variant.price)|replace(".", ",") }}
-                        </option>
-                        {% endfor %}
-                    </select>
-
-                    <label for="product-quantity">Quantidade</label>
+                    <p class="product-variant-instruction">Escolha tamanho e cor</p>
                     <input
-                        id="product-quantity"
-                        type="number"
-                        name="quantity"
-                        min="1"
-                        max="99"
-                        value="1"
-                        required
+                        id="variant_id"
+                        type="hidden"
+                        name="variant_id"
+                        value="{{ selected_variant.id }}"
                     >
+
+                    <div
+                        class="product-variant-data"
+                        data-initial-size="{{ selected_variant.size_system }}:{{ selected_variant.size_value }}"
+                        data-initial-color="{{ selected_variant.color }}"
+                        hidden
+                        aria-hidden="true"
+                    >
+                        {% for variant in variants %}
+                        <span
+                            data-variant-id="{{ variant.id }}"
+                            data-size-key="{{ variant.size_system }}:{{ variant.size_value }}"
+                            data-color="{{ variant.color }}"
+                            data-price="{{ variant.price }}"
+                            data-currency="{{ variant.currency }}"
+                        ></span>
+                        {% endfor %}
+                    </div>
+
+                    <fieldset class="product-variant-group">
+                        <legend>Tamanho</legend>
+                        <div class="product-size-options">
+                            {% set size_options = namespace(keys=[]) %}
+                            {% for variant in variants %}
+                            {% set size_key = variant.size_system ~ ':' ~ variant.size_value %}
+                            {% if size_key not in size_options.keys %}
+                            <button
+                                class="product-size-option"
+                                type="button"
+                                data-size-key="{{ size_key }}"
+                                aria-pressed="{{ 'true' if variant.size_system == selected_variant.size_system and variant.size_value == selected_variant.size_value else 'false' }}"
+                            >
+                                {{ variant.size_system }} {{ "%g"|format(variant.size_value) }}
+                            </button>
+                            {% set size_options.keys = size_options.keys + [size_key] %}
+                            {% endif %}
+                            {% endfor %}
+                        </div>
+                    </fieldset>
+
+                    <fieldset class="product-variant-group">
+                        <legend>Cor</legend>
+                        <div class="product-color-options">
+                            {% set color_options = namespace(names=[]) %}
+                            {% for variant in variants %}
+                            {% if variant.color not in color_options.names %}
+                            <button
+                                class="product-color-option"
+                                type="button"
+                                data-color="{{ variant.color }}"
+                                aria-pressed="{{ 'true' if variant.color == selected_variant.color else 'false' }}"
+                            >
+                                <span>{{ variant.color }}</span>
+                            </button>
+                            {% set color_options.names = color_options.names + [variant.color] %}
+                            {% endif %}
+                            {% endfor %}
+                        </div>
+                    </fieldset>
+
+                    <div class="product-quantity-field">
+                        <label for="product-quantity">Quantidade</label>
+                        <input
+                            id="product-quantity"
+                            type="number"
+                            name="quantity"
+                            min="1"
+                            max="99"
+                            value="1"
+                            required
+                        >
+                    </div>
 
                     <button class="product-add-button" type="submit">
                         Adicionar ao carrinho
@@ -113,5 +172,103 @@
     </main>
 
     {% include "partials/site_footer.html" %}
+    <script>
+        (() => {
+            const form = document.querySelector(".product-buy-form");
+            const variantData = document.querySelector(".product-variant-data");
+
+            if (!form || !variantData) {
+                return;
+            }
+
+            const variants = Array.from(variantData.querySelectorAll("[data-variant-id]"))
+                .map((item) => ({
+                    id: item.dataset.variantId,
+                    size: item.dataset.sizeKey,
+                    color: item.dataset.color,
+                    price: item.dataset.price,
+                    currency: item.dataset.currency,
+                }));
+            const sizeButtons = Array.from(form.querySelectorAll("[data-size-key]"));
+            const colorButtons = Array.from(form.querySelectorAll("[data-color]"));
+            const variantInput = form.querySelector("[name='variant_id']");
+            const priceOutput = document.querySelector("#selected-variant-price");
+            const priceLabel = document.querySelector("#selected-variant-price-label");
+            let selectedSize = variantData.dataset.initialSize;
+            let selectedColor = variantData.dataset.initialColor;
+
+            const matchingVariant = () => variants.find(
+                (variant) => variant.size === selectedSize && variant.color === selectedColor,
+            );
+
+            const updateSelection = (hasUserSelection = false) => {
+                sizeButtons.forEach((button) => {
+                    const isSelected = button.dataset.sizeKey === selectedSize;
+                    const isAvailable = variants.some(
+                        (variant) => variant.size === button.dataset.sizeKey
+                            && variant.color === selectedColor,
+                    );
+                    button.disabled = !isAvailable;
+                    button.setAttribute("aria-pressed", String(isSelected));
+                });
+
+                colorButtons.forEach((button) => {
+                    const isSelected = button.dataset.color === selectedColor;
+                    const isAvailable = variants.some(
+                        (variant) => variant.color === button.dataset.color
+                            && variant.size === selectedSize,
+                    );
+                    button.disabled = !isAvailable;
+                    button.setAttribute("aria-pressed", String(isSelected));
+                });
+
+                const variant = matchingVariant();
+                if (!variant) {
+                    return;
+                }
+
+                variantInput.value = variant.id;
+                priceOutput.textContent = new Intl.NumberFormat("pt-BR", {
+                    style: "currency",
+                    currency: variant.currency || "BRL",
+                }).format(Number(variant.price));
+                if (hasUserSelection) {
+                    priceLabel.textContent = "Preço selecionado";
+                }
+            };
+
+            sizeButtons.forEach((button) => {
+                button.addEventListener("click", () => {
+                    selectedSize = button.dataset.sizeKey;
+                    if (!variants.some(
+                        (variant) => variant.size === selectedSize
+                            && variant.color === selectedColor,
+                    )) {
+                        selectedColor = variants.find(
+                            (variant) => variant.size === selectedSize,
+                        ).color;
+                    }
+                    updateSelection(true);
+                });
+            });
+
+            colorButtons.forEach((button) => {
+                button.addEventListener("click", () => {
+                    selectedColor = button.dataset.color;
+                    if (!variants.some(
+                        (variant) => variant.color === selectedColor
+                            && variant.size === selectedSize,
+                    )) {
+                        selectedSize = variants.find(
+                            (variant) => variant.color === selectedColor,
+                        ).size;
+                    }
+                    updateSelection(true);
+                });
+            });
+
+            updateSelection();
+        })();
+    </script>
 </body>
 </html>

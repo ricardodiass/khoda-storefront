@@ -90,14 +90,20 @@
         <section class="catalog-grid" aria-label="Produtos">
             {% for product, starting_price in products %}
             <article class="catalog-card">
-                <div class="catalog-product-media">
-                    <span class="catalog-media-label">KHODA / PRODUCT</span>
-                    <span class="catalog-product-mark">K.</span>
-                    <span class="catalog-media-footer">IMAGEM EM PREPARAÇÃO</span>
-                </div>
+                <a
+                    class="catalog-product-media-link"
+                    href="{{ url_for('product_page', slug=product.slug) }}"
+                    aria-label="Ver {{ product.name }}"
+                >
+                    <div class="catalog-product-media">
+                        <span class="catalog-media-label">KHODA / PRODUCT</span>
+                        <span class="catalog-product-mark">K.</span>
+                        <span class="catalog-media-footer">IMAGEM EM PREPARAÇÃO</span>
+                    </div>
+                </a>
 
                 <div class="catalog-product-info">
-                    <div>
+                    <div class="catalog-product-copy">
                         <p class="catalog-product-brand">{{ product.brand.name }}</p>
                         <h2><a class="catalog-product-link" href="{{ url_for('product_page', slug=product.slug) }}">{{ product.name }}</a></h2>
                         <p class="catalog-product-category">{{ product.category.name }}</p>
