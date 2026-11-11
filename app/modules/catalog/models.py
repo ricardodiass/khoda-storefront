@@ -83,6 +83,51 @@ class Brand(Base):
         back_populates="brand",
     )
 
+    external_identities: Mapped[list[BrandExternalIdentity]] = relationship(
+        back_populates="brand",
+        passive_deletes="all",
+    )
+
+
+class BrandExternalIdentity(Base):
+    __tablename__ = "brand_external_identities"
+
+    __table_args__ = (
+        UniqueConstraint(
+            "source_system", "source_id", name="uq_brand_external_identities_source"
+        ),
+        UniqueConstraint(
+            "source_system", "brand_id", name="uq_brand_external_identities_brand"
+        ),
+        CheckConstraint(
+            "length(trim(source_system)) > 0 "
+            "AND source_system = trim(source_system) "
+            "AND source_system = lower(source_system)",
+            name="ck_brand_external_identities_source_system_canonical",
+        ),
+        CheckConstraint(
+            "length(trim(source_id)) > 0",
+            name="ck_brand_external_identities_source_id_not_empty",
+        ),
+        Index("ix_brand_external_identities_brand_id", "brand_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    brand_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("brands.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    source_system: Mapped[str] = mapped_column(String(100), nullable=False)
+    source_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    brand: Mapped[Brand] = relationship(back_populates="external_identities")
+
 
 class Category(Base):
     __tablename__ = "categories"
@@ -159,6 +204,55 @@ class Category(Base):
     products: Mapped[list[Product]] = relationship(
         back_populates="category",
     )
+
+    external_identities: Mapped[list[CategoryExternalIdentity]] = relationship(
+        back_populates="category",
+        passive_deletes="all",
+    )
+
+
+class CategoryExternalIdentity(Base):
+    __tablename__ = "category_external_identities"
+
+    __table_args__ = (
+        UniqueConstraint(
+            "source_system",
+            "source_id",
+            name="uq_category_external_identities_source",
+        ),
+        UniqueConstraint(
+            "source_system",
+            "category_id",
+            name="uq_category_external_identities_category",
+        ),
+        CheckConstraint(
+            "length(trim(source_system)) > 0 "
+            "AND source_system = trim(source_system) "
+            "AND source_system = lower(source_system)",
+            name="ck_category_external_identities_source_system_canonical",
+        ),
+        CheckConstraint(
+            "length(trim(source_id)) > 0",
+            name="ck_category_external_identities_source_id_not_empty",
+        ),
+        Index("ix_category_external_identities_category_id", "category_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    category_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("categories.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    source_system: Mapped[str] = mapped_column(String(100), nullable=False)
+    source_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    category: Mapped[Category] = relationship(back_populates="external_identities")
 
 
 class Product(Base):
