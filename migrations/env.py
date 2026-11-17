@@ -7,8 +7,15 @@ from app.core.config import settings
 from app.core.database import Base
 from app.modules.authentication import models as authentication_models
 from app.modules.cart import models as cart_models
-from app.modules.catalog import BrandExternalIdentity, CategoryExternalIdentity
+from app.modules.catalog import (
+    BrandExternalIdentity,
+    CategoryExternalIdentity,
+    ProductExternalIdentity,
+    ProductVariantExternalIdentity,
+)
 from app.modules.catalog import models as catalog_models
+from app.modules.integration_auth import models as integration_auth_models
+from app.modules.integration_auth import operations as integration_operations_models
 from app.modules.supplier_compliance import (
     models as supplier_compliance_models,
 )
@@ -17,11 +24,18 @@ model_modules = (
     cart_models,
     authentication_models,
     catalog_models,
+    integration_auth_models,
+    integration_operations_models,
     supplier_compliance_models,
 )
 
 # Keep explicit references so external identity models are registered in Base.metadata.
-catalog_external_identity_models = (BrandExternalIdentity, CategoryExternalIdentity)
+catalog_external_identity_models = (
+    BrandExternalIdentity,
+    CategoryExternalIdentity,
+    ProductExternalIdentity,
+    ProductVariantExternalIdentity,
+)
 
 config = context.config
 

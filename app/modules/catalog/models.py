@@ -366,12 +366,81 @@ class Product(Base):
         passive_deletes="all",
     )
 
+    external_identities: Mapped[list[ProductExternalIdentity]] = relationship(
+        back_populates="product",
+        passive_deletes="all",
+    )
+
+
+class ProductExternalIdentity(Base):
+    __tablename__ = "product_external_identities"
+
+    __table_args__ = (
+        UniqueConstraint(
+            "source_system",
+            "source_id",
+            name="uq_product_external_identities_source",
+        ),
+        UniqueConstraint(
+            "source_system",
+            "product_id",
+            name="uq_product_external_identities_product",
+        ),
+        CheckConstraint(
+            "length(trim(source_system)) > 0 "
+            "AND source_system = trim(source_system) "
+            "AND source_system = lower(source_system)",
+            name="ck_product_external_identities_source_system_canonical",
+        ),
+        CheckConstraint(
+            "length(trim(source_id)) > 0",
+            name="ck_product_external_identities_source_id_not_empty",
+        ),
+        CheckConstraint(
+            "source_revision >= 0",
+            name="ck_product_external_identities_revision_nonnegative",
+        ),
+        CheckConstraint(
+            "snapshot_sha256 IS NULL OR length(snapshot_sha256) = 64",
+            name="ck_product_external_identities_hash_length",
+        ),
+        Index("ix_product_external_identities_product_id", "product_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    product_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("products.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    source_system: Mapped[str] = mapped_column(String(100), nullable=False)
+    source_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    source_revision: Mapped[int] = mapped_column(
+        Integer, default=0, server_default=text("0"), nullable=False
+    )
+    snapshot_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    source_updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    product: Mapped[Product] = relationship(back_populates="external_identities")
+
 
 class ProductVariant(Base):
     __tablename__ = "product_variants"
 
     __table_args__ = (
         UniqueConstraint("sku", name="uq_product_variants_sku"),
+        UniqueConstraint(
+            "id",
+            "product_id",
+            name="uq_product_variants_id_product",
+        ),
         UniqueConstraint(
             "product_id",
             "size_system",
@@ -390,6 +459,10 @@ class ProductVariant(Base):
         CheckConstraint(
             "size_value > 0",
             name="ck_product_variants_positive_size",
+        ),
+        CheckConstraint(
+            "fulfillment_mode IN ('OWN_STOCK', 'SUPPLIER_DIRECT')",
+            name="ck_product_variants_fulfillment_mode",
         ),
         CheckConstraint(
             "price > 0",
@@ -438,6 +511,13 @@ class ProductVariant(Base):
         nullable=False,
     )
 
+    fulfillment_mode: Mapped[str] = mapped_column(
+        String(24),
+        default="OWN_STOCK",
+        server_default=text("'OWN_STOCK'"),
+        nullable=False,
+    )
+
     price: Mapped[Decimal] = mapped_column(
         Numeric(12, 2),
         nullable=False,
@@ -478,6 +558,58 @@ class ProductVariant(Base):
     product: Mapped[Product] = relationship(
         back_populates="variants",
     )
+
+    external_identities: Mapped[list[ProductVariantExternalIdentity]] = relationship(
+        back_populates="variant",
+        passive_deletes="all",
+    )
+
+
+class ProductVariantExternalIdentity(Base):
+    __tablename__ = "product_variant_external_identities"
+
+    __table_args__ = (
+        UniqueConstraint(
+            "source_system",
+            "source_id",
+            name="uq_product_variant_external_identities_source",
+        ),
+        UniqueConstraint(
+            "source_system",
+            "variant_id",
+            name="uq_product_variant_external_identities_variant",
+        ),
+        CheckConstraint(
+            "length(trim(source_system)) > 0 "
+            "AND source_system = trim(source_system) "
+            "AND source_system = lower(source_system)",
+            name="ck_product_variant_external_identities_source_system_canonical",
+        ),
+        CheckConstraint(
+            "length(trim(source_id)) > 0",
+            name="ck_product_variant_external_identities_source_id_not_empty",
+        ),
+        Index(
+            "ix_product_variant_external_identities_variant_id",
+            "variant_id",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    variant_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("product_variants.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    source_system: Mapped[str] = mapped_column(String(100), nullable=False)
+    source_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    variant: Mapped[ProductVariant] = relationship(back_populates="external_identities")
 
 
 class ProductImage(Base):

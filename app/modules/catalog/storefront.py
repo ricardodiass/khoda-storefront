@@ -8,14 +8,110 @@ from app.modules.catalog.models import (
     Brand,
     Category,
     Product,
+    ProductExternalIdentity,
     ProductVariant,
 )
 from app.modules.supplier_compliance.models import (
     ComplianceEvidence,
     ComplianceReview,
     ProductSupplier,
+    ProductVariantOffer,
     Supplier,
 )
+
+
+def _review_matches_current_snapshot():
+    mismatched_identity = exists(
+        select(ProductExternalIdentity.id)
+        .where(
+            ProductExternalIdentity.product_id == Product.id,
+            or_(
+                ProductExternalIdentity.snapshot_sha256.is_(None),
+                ProductExternalIdentity.snapshot_sha256
+                != ComplianceReview.product_snapshot_sha256,
+                ComplianceReview.product_snapshot_sha256.is_(None),
+            ),
+        )
+        .correlate(Product, ComplianceReview)
+    )
+
+    # Sem identidade externa, o produto segue a regra local existente.
+    return ~mismatched_identity
+
+
+def _has_valid_review_for_supplier(current_time: datetime):
+    has_evidence = exists(
+        select(ComplianceEvidence.id).where(
+            ComplianceEvidence.compliance_review_id == ComplianceReview.id
+        )
+    )
+
+    has_unverified_evidence = exists(
+        select(ComplianceEvidence.id).where(
+            ComplianceEvidence.compliance_review_id == ComplianceReview.id,
+            or_(
+                ComplianceEvidence.verification_status != "verified",
+                ComplianceEvidence.verified_by_user_id.is_(None),
+                ComplianceEvidence.verified_at.is_(None),
+            ),
+        )
+    )
+
+    return exists(
+        select(ComplianceReview.id)
+        .where(
+            ComplianceReview.product_supplier_id == ProductSupplier.id,
+            ComplianceReview.status == "approved",
+            ComplianceReview.reviewed_by_user_id.is_not(None),
+            ComplianceReview.decided_at.is_not(None),
+            _review_matches_current_snapshot(),
+            or_(
+                ComplianceReview.valid_until.is_(None),
+                ComplianceReview.valid_until >= current_time,
+            ),
+            has_evidence,
+            ~has_unverified_evidence,
+        )
+        .correlate(ProductSupplier, Product)
+    )
+
+
+def _has_eligible_direct_offer_for_variant(current_time: datetime):
+    statement = (
+        select(ProductVariantOffer.id)
+        .join(
+            ProductSupplier,
+            ProductSupplier.id == ProductVariantOffer.product_supplier_id,
+        )
+        .join(
+            Supplier,
+            Supplier.id == ProductSupplier.supplier_id,
+        )
+        .where(
+            ProductVariantOffer.product_id == Product.id,
+            ProductVariantOffer.variant_id == ProductVariant.id,
+            ProductVariantOffer.offer_type == "direct_fulfillment",
+            ProductVariantOffer.is_active.is_(True),
+            ProductSupplier.product_id == Product.id,
+            ProductSupplier.is_active.is_(True),
+            Supplier.status == "approved",
+            _has_valid_review_for_supplier(current_time),
+        )
+        .correlate(Product, ProductVariant)
+    )
+
+    return exists(statement)
+
+
+def _has_direct_variant_without_eligible_offer(current_time: datetime):
+    return exists(
+        select(ProductVariant.id).where(
+            ProductVariant.product_id == Product.id,
+            ProductVariant.is_active.is_(True),
+            ProductVariant.fulfillment_mode == "SUPPLIER_DIRECT",
+            ~_has_eligible_direct_offer_for_variant(current_time),
+        )
+    )
 
 
 def list_active_categories(database: Session) -> list[Category]:
@@ -34,37 +130,7 @@ def list_public_products(
 ) -> list[tuple[Product, Decimal]]:
     current_time = datetime.now(UTC)
 
-    has_evidence = exists(
-        select(ComplianceEvidence.id).where(
-            ComplianceEvidence.compliance_review_id == ComplianceReview.id
-        )
-    )
-
-    has_unverified_evidence = exists(
-        select(ComplianceEvidence.id).where(
-            ComplianceEvidence.compliance_review_id == ComplianceReview.id,
-            or_(
-                ComplianceEvidence.verification_status != "verified",
-                ComplianceEvidence.verified_by_user_id.is_(None),
-                ComplianceEvidence.verified_at.is_(None),
-            ),
-        )
-    )
-
-    has_valid_review = exists(
-        select(ComplianceReview.id).where(
-            ComplianceReview.product_supplier_id == ProductSupplier.id,
-            ComplianceReview.status == "approved",
-            ComplianceReview.reviewed_by_user_id.is_not(None),
-            ComplianceReview.decided_at.is_not(None),
-            or_(
-                ComplianceReview.valid_until.is_(None),
-                ComplianceReview.valid_until >= current_time,
-            ),
-            has_evidence,
-            ~has_unverified_evidence,
-        )
-    )
+    has_valid_review = _has_valid_review_for_supplier(current_time)
 
     has_approved_supplier = exists(
         select(ProductSupplier.id)
@@ -82,6 +148,10 @@ def list_public_products(
             ProductVariant.product_id == Product.id,
             ProductVariant.is_active.is_(True),
         )
+    )
+
+    has_direct_variant_without_offer = (
+        _has_direct_variant_without_eligible_offer(current_time)
     )
 
     starting_price = (
@@ -107,6 +177,7 @@ def list_public_products(
             Category.is_active.is_(True),
             has_approved_supplier,
             has_active_variant,
+            ~has_direct_variant_without_offer,
         )
     )
 
@@ -145,37 +216,7 @@ def get_public_product(
 ) -> tuple[Product, list[ProductVariant]] | None:
     current_time = datetime.now(UTC)
 
-    has_evidence = exists(
-        select(ComplianceEvidence.id).where(
-            ComplianceEvidence.compliance_review_id == ComplianceReview.id
-        )
-    )
-
-    has_unverified_evidence = exists(
-        select(ComplianceEvidence.id).where(
-            ComplianceEvidence.compliance_review_id == ComplianceReview.id,
-            or_(
-                ComplianceEvidence.verification_status != "verified",
-                ComplianceEvidence.verified_by_user_id.is_(None),
-                ComplianceEvidence.verified_at.is_(None),
-            ),
-        )
-    )
-
-    has_valid_review = exists(
-        select(ComplianceReview.id).where(
-            ComplianceReview.product_supplier_id == ProductSupplier.id,
-            ComplianceReview.status == "approved",
-            ComplianceReview.reviewed_by_user_id.is_not(None),
-            ComplianceReview.decided_at.is_not(None),
-            or_(
-                ComplianceReview.valid_until.is_(None),
-                ComplianceReview.valid_until >= current_time,
-            ),
-            has_evidence,
-            ~has_unverified_evidence,
-        )
-    )
+    has_valid_review = _has_valid_review_for_supplier(current_time)
 
     has_approved_supplier = exists(
         select(ProductSupplier.id)
@@ -186,6 +227,10 @@ def get_public_product(
             Supplier.status == "approved",
             has_valid_review,
         )
+    )
+
+    has_direct_variant_without_offer = (
+        _has_direct_variant_without_eligible_offer(current_time)
     )
 
     statement = (
@@ -204,6 +249,7 @@ def get_public_product(
             Brand.is_active.is_(True),
             Category.is_active.is_(True),
             has_approved_supplier,
+            ~has_direct_variant_without_offer,
         )
     )
 

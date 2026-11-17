@@ -1,3 +1,5 @@
+import hmac
+import re
 from typing import Literal
 
 from pydantic import AliasChoices, Field, SecretStr, model_validator
@@ -17,6 +19,16 @@ class Settings(BaseSettings):
     app_debug: bool = False
     app_environment: Literal["development", "production"] = "development"
     csrf_secret_key: SecretStr = SecretStr("development-only-insecure-csrf-secret")
+    m2m_pepper_keys: dict[str, SecretStr] | None = Field(
+        default=None,
+        validation_alias=AliasChoices("M2M_PEPPER_KEYS", "m2m_pepper_keys"),
+    )
+    m2m_current_pepper_version: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices(
+            "M2M_CURRENT_PEPPER_VERSION", "m2m_current_pepper_version"
+        ),
+    )
 
     database_url_override: SecretStr | None = Field(
         default=None,
@@ -41,6 +53,47 @@ class Settings(BaseSettings):
             or secret.startswith("replace-with-")
         ):
             raise ValueError("Configure uma CSRF_SECRET_KEY própria para produção.")
+
+        pepper_keys = self.m2m_pepper_keys or {}
+        current_pepper_version = self.m2m_current_pepper_version
+
+        if self.app_environment == "production" and (
+            not pepper_keys or current_pepper_version is None
+        ):
+            raise ValueError(
+                "Configure M2M_PEPPER_KEYS e M2M_CURRENT_PEPPER_VERSION em produção."
+            )
+
+        if bool(pepper_keys) != (current_pepper_version is not None):
+            raise ValueError(
+                "Configure M2M_PEPPER_KEYS e M2M_CURRENT_PEPPER_VERSION juntos."
+            )
+
+        if (
+            current_pepper_version is not None
+            and current_pepper_version not in pepper_keys
+        ):
+            raise ValueError(
+                "M2M_CURRENT_PEPPER_VERSION deve existir em M2M_PEPPER_KEYS."
+            )
+
+        for version, pepper in pepper_keys.items():
+            pepper_value = pepper.get_secret_value()
+
+            if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,31}", version):
+                raise ValueError(
+                    "As versões em M2M_PEPPER_KEYS devem estar em formato "
+                    "canônico minúsculo e conter até 32 caracteres."
+                )
+
+            if not re.fullmatch(r"[0-9a-fA-F]{64}", pepper_value):
+                raise ValueError(
+                    f"A chave M2M da versão {version!r} deve conter "
+                    "exatamente 64 caracteres hexadecimais."
+                )
+
+            if hmac.compare_digest(bytes.fromhex(pepper_value), secret.encode("utf-8")):
+                raise ValueError("M2M_PEPPER_KEYS não pode reutilizar CSRF_SECRET_KEY.")
 
         if self.database_url_override is None and self.postgres_password is None:
             raise ValueError("Configure DATABASE_URL ou POSTGRES_PASSWORD.")

@@ -10,7 +10,9 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
+    Integer,
     String,
     Text,
     UniqueConstraint,
@@ -22,6 +24,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
 from app.modules.authentication.models import User
+from app.modules.integration_auth.models import IntegrationClient
 
 if TYPE_CHECKING:
     from app.modules.catalog.models import Product
@@ -236,9 +239,24 @@ class ProductSupplier(Base):
             "supplier_id",
             name="uq_product_suppliers_product_supplier",
         ),
+        UniqueConstraint(
+            "id",
+            "product_id",
+            name="uq_product_suppliers_id_product",
+        ),
         CheckConstraint(
             "supplier_reference IS NULL OR length(trim(supplier_reference)) > 0",
             name="ck_product_suppliers_reference",
+        ),
+        CheckConstraint(
+            "("
+            "created_by_user_id IS NOT NULL "
+            "AND created_by_integration_client_id IS NULL"
+            ") OR ("
+            "created_by_user_id IS NULL "
+            "AND created_by_integration_client_id IS NOT NULL"
+            ")",
+            name="ck_product_suppliers_exactly_one_creator",
         ),
         Index("ix_product_suppliers_supplier_id", "supplier_id"),
     )
@@ -278,10 +296,20 @@ class ProductSupplier(Base):
         nullable=False,
     )
 
-    created_by_user_id: Mapped[uuid.UUID] = mapped_column(
+    created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey("users.id", ondelete="RESTRICT"),
-        nullable=False,
+        nullable=True,
+    )
+
+    created_by_integration_client_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey(
+            "integration_clients.id",
+            ondelete="RESTRICT",
+            name="fk_product_suppliers_created_by_integration_client_id",
+        ),
+        nullable=True,
     )
 
     created_at: Mapped[datetime] = mapped_column(
@@ -306,11 +334,268 @@ class ProductSupplier(Base):
         back_populates="product_links",
     )
 
-    created_by: Mapped[User] = relationship()
+    created_by: Mapped[User | None] = relationship()
+
+    created_by_integration_client: Mapped[IntegrationClient | None] = relationship()
 
     reviews: Mapped[list[ComplianceReview]] = relationship(
         back_populates="product_supplier",
         passive_deletes="all",
+    )
+
+
+class SupplierExternalIdentity(Base):
+    __tablename__ = "supplier_external_identities"
+
+    __table_args__ = (
+        UniqueConstraint(
+            "source_system",
+            "source_id",
+            name="uq_supplier_external_identities_source",
+        ),
+        UniqueConstraint(
+            "source_system",
+            "supplier_id",
+            name="uq_supplier_external_identities_supplier",
+        ),
+        CheckConstraint(
+            "length(trim(source_system)) > 0 "
+            "AND source_system = trim(source_system) "
+            "AND source_system = lower(source_system)",
+            name="ck_supplier_external_identities_source_system_canonical",
+        ),
+        CheckConstraint(
+            "length(trim(source_id)) > 0",
+            name="ck_supplier_external_identities_source_id_not_empty",
+        ),
+        Index(
+            "ix_supplier_external_identities_supplier_id",
+            "supplier_id",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+    )
+
+    supplier_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("suppliers.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+
+    source_system: Mapped[str] = mapped_column(String(100), nullable=False)
+    source_id: Mapped[str] = mapped_column(String(255), nullable=False)
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
+
+
+class ProductSupplierExternalIdentity(Base):
+    __tablename__ = "product_supplier_external_identities"
+
+    __table_args__ = (
+        UniqueConstraint(
+            "source_system",
+            "source_id",
+            name="uq_product_supplier_external_identities_source",
+        ),
+        UniqueConstraint(
+            "source_system",
+            "product_supplier_id",
+            name="uq_product_supplier_external_identities_link",
+        ),
+        CheckConstraint(
+            "length(trim(source_system)) > 0 "
+            "AND source_system = trim(source_system) "
+            "AND source_system = lower(source_system)",
+            name="ck_product_supplier_external_identities_source_system",
+        ),
+        CheckConstraint(
+            "length(trim(source_id)) > 0",
+            name="ck_product_supplier_external_identities_source_id",
+        ),
+        Index(
+            "ix_product_supplier_external_identities_link_id",
+            "product_supplier_id",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+    )
+
+    product_supplier_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("product_suppliers.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+
+    source_system: Mapped[str] = mapped_column(String(100), nullable=False)
+    source_id: Mapped[str] = mapped_column(String(255), nullable=False)
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
+
+
+class ProductVariantOffer(Base):
+    __tablename__ = "product_variant_offers"
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["product_supplier_id", "product_id"],
+            ["product_suppliers.id", "product_suppliers.product_id"],
+            ondelete="RESTRICT",
+            name="fk_product_variant_offers_supplier_product",
+        ),
+        ForeignKeyConstraint(
+            ["variant_id", "product_id"],
+            ["product_variants.id", "product_variants.product_id"],
+            ondelete="RESTRICT",
+            name="fk_product_variant_offers_variant_product",
+        ),
+        Index(
+            "ix_product_variant_offers_product_id",
+            "product_id",
+        ),
+        CheckConstraint(
+            "offer_type IN ('direct_fulfillment', 'replenishment')",
+            name="ck_product_variant_offers_type",
+        ),
+        CheckConstraint(
+            "lead_time_days IS NULL OR lead_time_days >= 0",
+            name="ck_product_variant_offers_lead_time",
+        ),
+        CheckConstraint(
+            "supplier_sku IS NULL OR length(trim(supplier_sku)) > 0",
+            name="ck_product_variant_offers_supplier_sku",
+        ),
+        Index(
+            "ix_product_variant_offers_product_supplier_id",
+            "product_supplier_id",
+        ),
+        Index(
+            "ix_product_variant_offers_variant_id",
+            "variant_id",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+    )
+
+    product_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        nullable=False,
+    )
+
+    product_supplier_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        nullable=False,
+    )
+
+    variant_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        nullable=False,
+    )
+
+    offer_type: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+    )
+
+    supplier_sku: Mapped[str | None] = mapped_column(
+        String(120),
+        nullable=True,
+    )
+
+    lead_time_days: Mapped[int | None] = mapped_column(
+        Integer,
+        nullable=True,
+    )
+
+    is_active: Mapped[bool] = mapped_column(
+        Boolean,
+        default=True,
+        server_default=text("true"),
+        nullable=False,
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
+
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+        nullable=False,
+    )
+
+
+class ProductVariantOfferExternalIdentity(Base):
+    __tablename__ = "product_variant_offer_external_identities"
+
+    __table_args__ = (
+        UniqueConstraint(
+            "source_system",
+            "source_id",
+            name="uq_product_variant_offer_external_identities_source",
+        ),
+        UniqueConstraint(
+            "source_system",
+            "offer_id",
+            name="uq_product_variant_offer_external_identities_offer",
+        ),
+        CheckConstraint(
+            "length(trim(source_system)) > 0 "
+            "AND source_system = trim(source_system) "
+            "AND source_system = lower(source_system)",
+            name="ck_product_variant_offer_external_identities_source_system",
+        ),
+        CheckConstraint(
+            "length(trim(source_id)) > 0",
+            name="ck_product_variant_offer_external_identities_source_id",
+        ),
+        Index(
+            "ix_product_variant_offer_external_identities_offer_id",
+            "offer_id",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+    )
+
+    offer_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("product_variant_offers.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+
+    source_system: Mapped[str] = mapped_column(String(100), nullable=False)
+    source_id: Mapped[str] = mapped_column(String(255), nullable=False)
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
     )
 
 
@@ -337,6 +622,11 @@ class ComplianceReview(Base):
         CheckConstraint(
             "decided_at IS NULL OR valid_until IS NULL OR valid_until >= decided_at",
             name="ck_compliance_reviews_valid_dates",
+        ),
+        CheckConstraint(
+            "product_snapshot_sha256 IS NULL "
+            "OR length(product_snapshot_sha256) = 64",
+            name="ck_compliance_reviews_snapshot_hash_length",
         ),
         Index(
             "ix_compliance_reviews_product_supplier_status",
@@ -372,6 +662,11 @@ class ComplianceReview(Base):
 
     decision_notes: Mapped[str | None] = mapped_column(
         Text,
+        nullable=True,
+    )
+
+    product_snapshot_sha256: Mapped[str | None] = mapped_column(
+        String(64),
         nullable=True,
     )
 

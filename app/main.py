@@ -14,6 +14,12 @@ from app.core.csrf import get_or_create_csrf_token, set_csrf_cookie
 from app.core.database import engine, get_db
 from app.core.middleware import SelectiveGZipMiddleware
 from app.modules.cart.routes import router as cart_router
+from app.modules.catalog.integration_error_handlers import (
+    register_integration_error_handlers,
+)
+from app.modules.catalog.integration_routes import (
+    router as integration_catalog_router,
+)
 from app.modules.catalog.storefront import (
     get_public_product,
     list_active_categories,
@@ -25,6 +31,8 @@ app = FastAPI(
     version=settings.app_version,
     debug=settings.app_debug,
 )
+
+register_integration_error_handlers(app)
 
 app.add_middleware(SelectiveGZipMiddleware, minimum_size=500)
 
@@ -48,6 +56,7 @@ app.mount("/static", StaticFiles(directory="app/static"), name="static")
 templates = Jinja2Templates(directory="app/templates")
 
 app.include_router(cart_router)
+app.include_router(integration_catalog_router)
 
 
 @app.get("/", tags=["Storefront"], include_in_schema=False)
