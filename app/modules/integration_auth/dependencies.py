@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-import re
 from collections.abc import Callable
 from typing import Annotated
 
-from fastapi import Depends, Header, HTTPException, status
+from fastapi import Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -18,10 +18,12 @@ from app.modules.integration_auth.services import (
     verify_credential,
 )
 
-_BEARER_PATTERN = re.compile(r"(?i:Bearer) ([^\s]+)\Z")
+_bearer_scheme = HTTPBearer(auto_error=False)
 _INVALID_CREDENTIAL = "Credenciais de integração inválidas."
 DatabaseDep = Annotated[Session, Depends(get_db)]
-AuthorizationHeader = Annotated[str | None, Header(alias="Authorization")]
+BearerCredentials = Annotated[
+    HTTPAuthorizationCredentials | None, Depends(_bearer_scheme)
+]
 
 
 def _unauthorized() -> HTTPException:
@@ -34,20 +36,16 @@ def _unauthorized() -> HTTPException:
 
 def get_integration_credential(
     database: DatabaseDep,
-    authorization: AuthorizationHeader = None,
+    credentials: BearerCredentials,
 ) -> IntegrationCredential:
     """Authenticate a Bearer token supplied in the Authorization header only."""
-    if authorization is None:
-        raise _unauthorized()
-
-    match = _BEARER_PATTERN.fullmatch(authorization)
-    if match is None:
+    if credentials is None:
         raise _unauthorized()
 
     try:
         credential = verify_credential(
             database,
-            match.group(1),
+            credentials.credentials,
             settings=settings,
         )
     except M2MConfigurationError as error:
