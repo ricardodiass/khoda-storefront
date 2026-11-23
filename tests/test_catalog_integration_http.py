@@ -85,6 +85,7 @@ def integration_http(monkeypatch):
         "product_external_identities",
         "product_variants",
         "product_variant_external_identities",
+        "product_images",
         "users",
         "suppliers",
         "product_suppliers",

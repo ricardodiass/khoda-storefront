@@ -41,6 +41,42 @@ class Settings(BaseSettings):
     postgres_user: str = "khoda"
     postgres_password: SecretStr | None = None
 
+    object_storage_endpoint_url: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices(
+            "OBJECT_STORAGE_ENDPOINT_URL",
+            "object_storage_endpoint_url",
+        ),
+    )
+    object_storage_bucket: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices(
+            "OBJECT_STORAGE_BUCKET",
+            "object_storage_bucket",
+        ),
+    )
+    object_storage_access_key_id: SecretStr | None = Field(
+        default=None,
+        validation_alias=AliasChoices(
+            "OBJECT_STORAGE_ACCESS_KEY_ID",
+            "object_storage_access_key_id",
+        ),
+    )
+    object_storage_secret_access_key: SecretStr | None = Field(
+        default=None,
+        validation_alias=AliasChoices(
+            "OBJECT_STORAGE_SECRET_ACCESS_KEY",
+            "object_storage_secret_access_key",
+        ),
+    )
+    object_storage_region: str = Field(
+        default="auto",
+        validation_alias=AliasChoices(
+            "OBJECT_STORAGE_REGION",
+            "object_storage_region",
+        ),
+    )
+
     @model_validator(mode="after")
     def validate_settings(self):
         secret = self.csrf_secret_key.get_secret_value()
@@ -97,6 +133,26 @@ class Settings(BaseSettings):
 
         if self.database_url_override is None and self.postgres_password is None:
             raise ValueError("Configure DATABASE_URL ou POSTGRES_PASSWORD.")
+
+        storage_configured = any(
+            (
+                self.object_storage_endpoint_url,
+                self.object_storage_bucket,
+                self.object_storage_access_key_id,
+                self.object_storage_secret_access_key,
+            )
+        )
+        if storage_configured and not all(
+            (
+                self.object_storage_bucket,
+                self.object_storage_access_key_id,
+                self.object_storage_secret_access_key,
+            )
+        ):
+            raise ValueError(
+                "OBJECT_STORAGE_BUCKET, OBJECT_STORAGE_ACCESS_KEY_ID e "
+                "OBJECT_STORAGE_SECRET_ACCESS_KEY devem ser configurados juntos."
+            )
 
         return self
 

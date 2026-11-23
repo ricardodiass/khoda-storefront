@@ -1,7 +1,7 @@
 import re
 from datetime import datetime
 from decimal import Decimal
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal
 
 from pydantic import Field, field_validator, model_validator
 
@@ -159,6 +159,32 @@ class ProductSupplierRelationshipSyncPayload(IntegrationPayload):
         return self
 
 
+class ProductImageSyncPayload(IntegrationPayload):
+    source_id: Annotated[str, Field(min_length=1, max_length=255)]
+    storage_key: Annotated[str, Field(min_length=1, max_length=512)]
+    alt_text: Annotated[str, Field(min_length=1, max_length=255)]
+    sort_order: Annotated[int, Field(strict=True, ge=0)]
+    is_primary: Annotated[bool, Field(strict=True)]
+    media_type: Literal["image/webp"]
+    size_bytes: Annotated[int, Field(strict=True, gt=0, le=10 * 1024 * 1024)]
+    sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+
+    @field_validator("source_id", "storage_key")
+    @classmethod
+    def validate_identifiers(cls, value: str) -> str:
+        if value != value.strip():
+            raise ValueError("Identificador contém espaços externos.")
+        return value
+
+    @field_validator("alt_text")
+    @classmethod
+    def validate_alt_text(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("O texto alternativo da imagem é obrigatório.")
+        return normalized
+
+
 class ProductSnapshotPayload(IntegrationPayload):
     name: Annotated[str, Field(min_length=1, max_length=180)]
     short_description: Annotated[str | None, Field(max_length=280)]
@@ -167,7 +193,7 @@ class ProductSnapshotPayload(IntegrationPayload):
     category: CategoryParentReference
     supplier_relationships: list[ProductSupplierRelationshipSyncPayload]
     variants: list[ProductVariantSyncPayload]
-    images: list[dict[str, Any]]
+    images: list[ProductImageSyncPayload]
 
     @field_validator("name")
     @classmethod
@@ -175,6 +201,23 @@ class ProductSnapshotPayload(IntegrationPayload):
         if not value.strip():
             raise ValueError("O nome do produto não pode ficar vazio.")
         return value
+
+    @model_validator(mode="after")
+    def validate_unique_images(self):
+        source_ids = [image.source_id for image in self.images]
+        sort_orders = [image.sort_order for image in self.images]
+        primary_count = sum(image.is_primary for image in self.images)
+
+        if len(source_ids) != len(set(source_ids)):
+            raise ValueError("O snapshot contém imagens duplicadas.")
+
+        if len(sort_orders) != len(set(sort_orders)):
+            raise ValueError("As posições das imagens devem ser únicas.")
+
+        if primary_count > 1:
+            raise ValueError("O produto pode ter apenas uma imagem principal.")
+
+        return self
 
     @model_validator(mode="after")
     def validate_unique_variants(self):

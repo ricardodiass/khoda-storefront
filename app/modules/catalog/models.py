@@ -620,6 +620,16 @@ class ProductImage(Base):
             "storage_key",
             name="uq_product_images_storage_key",
         ),
+        UniqueConstraint(
+            "source_system",
+            "source_id",
+            name="uq_product_images_source_identity",
+        ),
+        CheckConstraint(
+            "(source_system IS NULL AND source_id IS NULL) OR "
+            "(source_system IS NOT NULL AND source_id IS NOT NULL)",
+            name="ck_product_images_source_identity_pair",
+        ),
         CheckConstraint(
             "sort_order >= 0",
             name="ck_product_images_sort_order",
@@ -652,6 +662,31 @@ class ProductImage(Base):
     storage_key: Mapped[str] = mapped_column(
         String(512),
         nullable=False,
+    )
+
+    source_system: Mapped[str | None] = mapped_column(
+        String(100),
+        nullable=True,
+    )
+
+    source_id: Mapped[str | None] = mapped_column(
+        String(255),
+        nullable=True,
+    )
+
+    media_type: Mapped[str | None] = mapped_column(
+        String(127),
+        nullable=True,
+    )
+
+    size_bytes: Mapped[int | None] = mapped_column(
+        Integer,
+        nullable=True,
+    )
+
+    sha256: Mapped[str | None] = mapped_column(
+        String(64),
+        nullable=True,
     )
 
     alt_text: Mapped[str] = mapped_column(

@@ -170,6 +170,7 @@ def list_public_products(
         .options(
             selectinload(Product.brand),
             selectinload(Product.category),
+            selectinload(Product.images),
         )
         .where(
             Product.status == "published",

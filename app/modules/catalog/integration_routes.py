@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.object_storage import ObjectStorageUnavailable
 from app.modules.catalog.integration_product_schemas import (
     ProductSyncPayload,
 )
@@ -239,6 +240,13 @@ def put_product(
             key,
         )
         return JSONResponse(status_code=response_status, content=body)
+    except ObjectStorageUnavailable:
+        return error_response(
+            503,
+            "object_storage_unavailable",
+            "O armazenamento de imagens está temporariamente indisponível.",
+            retryable=True,
+        )
     except (
         InvalidIdempotencyKey,
         IdempotencyKeyReused,

@@ -8,6 +8,12 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.object_storage import (
+    ObjectStorageObjectMismatch,
+    ObjectStorageObjectNotFound,
+    ObjectStorageUnavailable,
+    verify_product_image,
+)
 from app.modules.catalog.integration_product_schemas import ProductSyncPayload
 from app.modules.catalog.integration_supplier_sync import sync_supplier_relationships
 from app.modules.catalog.integration_sync import CatalogSyncError, select_record
@@ -18,6 +24,7 @@ from app.modules.catalog.models import (
     CategoryExternalIdentity,
     Product,
     ProductExternalIdentity,
+    ProductImage,
     ProductVariant,
     ProductVariantExternalIdentity,
 )
@@ -100,13 +107,114 @@ def _resolve_references(
     return brand, category
 
 
-def _validate_snapshot_capabilities(payload: ProductSyncPayload) -> None:
-    if payload.product.images:
-        raise CatalogSyncError(
-            "product_images_not_supported",
-            "A transferência e persistência de imagens ainda não estão implementadas.",
-            "product.images",
+def _validate_snapshot_capabilities(
+    payload: ProductSyncPayload,
+    *,
+    client_code: str,
+    source_id: str,
+) -> None:
+    expected_prefix = (
+        f"catalog/{client_code}/{source_id}/images/"
+    )
+
+    for image in payload.product.images:
+        if not image.storage_key.startswith(expected_prefix):
+            raise CatalogSyncError(
+                "invalid_product_image_storage_key",
+                "A chave da imagem não pertence ao produto e à origem informados.",
+                "product.images.storage_key",
+            )
+
+        try:
+            verify_product_image(
+                storage_key=image.storage_key,
+                size_bytes=image.size_bytes,
+                sha256=image.sha256,
+            )
+        except ObjectStorageUnavailable:
+            raise
+        except (
+            ObjectStorageObjectNotFound,
+            ObjectStorageObjectMismatch,
+        ) as error:
+            raise CatalogSyncError(
+                "product_image_integrity_error",
+                str(error),
+                "product.images",
+            ) from error
+
+
+def _sync_images(
+    session: Session,
+    client: IntegrationClient,
+    product: Product,
+    payload: ProductSyncPayload,
+) -> None:
+    incoming_ids = {
+        image.source_id for image in payload.product.images
+    }
+
+    existing_images = session.scalars(
+        select(ProductImage)
+        .where(
+            ProductImage.product_id == product.id,
+            ProductImage.source_system == client.code,
         )
+        .with_for_update()
+    ).all()
+
+    existing_by_source = {
+        image.source_id: image for image in existing_images
+    }
+
+    for image in existing_images:
+        if image.source_id not in incoming_ids:
+            session.delete(image)
+
+    for item in payload.product.images:
+        image = existing_by_source.get(item.source_id)
+
+        if image is None:
+            image = session.scalar(
+                select(ProductImage)
+                .where(
+                    ProductImage.source_system == client.code,
+                    ProductImage.source_id == item.source_id,
+                )
+                .with_for_update()
+            )
+
+        if image is not None and image.product_id != product.id:
+            raise CatalogSyncError(
+                "external_product_image_identity_conflict",
+                "A identidade externa desta imagem pertence a outro produto.",
+                "product.images.source_id",
+            )
+
+        values = {
+            "storage_key": item.storage_key,
+            "alt_text": item.alt_text,
+            "sort_order": item.sort_order,
+            "is_primary": item.is_primary,
+            "media_type": item.media_type,
+            "size_bytes": item.size_bytes,
+            "sha256": item.sha256,
+            "source_system": client.code,
+            "source_id": item.source_id,
+        }
+
+        if image is None:
+            session.add(
+                ProductImage(
+                    product_id=product.id,
+                    **values,
+                )
+            )
+        else:
+            for field, value in values.items():
+                setattr(image, field, value)
+
+    session.flush()
 
 
 def _validate_revision(
@@ -325,7 +433,11 @@ def sync_product(
             asynchronous=False,
         )
 
-        _validate_snapshot_capabilities(payload)
+        _validate_snapshot_capabilities(
+            payload,
+            client_code=client.code,
+            source_id=source_id,
+        )
 
         product_snapshot = payload.product.model_dump(mode="json")
         calculated_hash = hash_product_snapshot(product_snapshot)
@@ -422,6 +534,7 @@ def sync_product(
                 product,
                 payload,
             )
+            _sync_images(session, client, product, payload)
 
         response = {
             "source": {

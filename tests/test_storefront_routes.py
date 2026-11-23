@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from app import main as main_module
 from app.core.database import get_db
 from app.main import app
+from app.modules.catalog import media_routes
 
 
 def assert_shared_footer(html):
@@ -363,3 +364,105 @@ def test_webp_images_are_not_recompressed(storefront_client):
     assert response.headers["cache-control"] == (
         "public, max-age=3600, must-revalidate"
     )
+
+
+def test_product_media_route_streams_verified_webp(
+    storefront_client,
+    monkeypatch,
+):
+    client, database = storefront_client
+    image_id = "550e8400-e29b-41d4-a716-446655440000"
+    digest = "a" * 64
+
+    image_record = SimpleNamespace(
+        storage_key="catalog/khoda-admin/product:1/images/photo.webp",
+        media_type="image/webp",
+        size_bytes=4,
+        sha256=digest,
+    )
+    database.scalar.return_value = image_record
+
+    class FakeBody:
+        def __init__(self):
+            self.closed = False
+
+        def iter_chunks(self, chunk_size):
+            assert chunk_size == 64 * 1024
+            yield b"web"
+            yield b"p"
+
+        def close(self):
+            self.closed = True
+
+    body = FakeBody()
+
+    monkeypatch.setattr(
+        media_routes,
+        "get_product_image",
+        lambda storage_key: {
+            "Body": body,
+            "ContentLength": 4,
+            "ContentType": "image/webp",
+            "Metadata": {"sha256": digest},
+        },
+    )
+
+    response = client.get(f"/media/products/{image_id}")
+
+    assert response.status_code == 200
+    assert response.content == b"webp"
+    assert response.headers["content-type"].startswith("image/webp")
+    assert response.headers["content-length"] == "4"
+    assert response.headers["cache-control"] == (
+        "public, max-age=3600, must-revalidate"
+    )
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["etag"] == f'"{digest}"'
+    assert body.closed is True
+
+
+def test_product_media_route_hides_missing_or_unpublished_products(
+    storefront_client,
+    monkeypatch,
+):
+    client, database = storefront_client
+    database.scalar.return_value = None
+    get_image = MagicMock()
+
+    monkeypatch.setattr(media_routes, "get_product_image", get_image)
+
+    response = client.get(
+        "/media/products/550e8400-e29b-41d4-a716-446655440000"
+    )
+
+    assert response.status_code == 404
+    get_image.assert_not_called()
+
+
+def test_product_media_route_returns_503_when_storage_is_unavailable(
+    storefront_client,
+    monkeypatch,
+):
+    client, database = storefront_client
+    database.scalar.return_value = SimpleNamespace(
+        storage_key="catalog/khoda-admin/product:1/images/photo.webp",
+        media_type="image/webp",
+        size_bytes=4,
+        sha256="a" * 64,
+    )
+
+    def storage_unavailable(_storage_key):
+        raise media_routes.ObjectStorageUnavailable()
+
+    monkeypatch.setattr(
+        media_routes,
+        "get_product_image",
+        storage_unavailable,
+    )
+
+    response = client.get(
+        "/media/products/550e8400-e29b-41d4-a716-446655440000"
+    )
+
+    assert response.status_code == 503
+    assert response.headers["retry-after"] == "60"

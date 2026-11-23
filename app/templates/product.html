@@ -35,14 +35,52 @@
         </nav>
 
         <section class="product-layout">
+            {% set product_gallery_images = product.images|default([])|sort(attribute="sort_order") %}
+            {% set product_main_image = (product_gallery_images|selectattr("is_primary")|first) if product_gallery_images else none %}
+            {% if not product_main_image and product_gallery_images %}
+                {% set product_main_image = product_gallery_images|first %}
+            {% endif %}
             <div class="product-gallery">
                 <div class="product-main-image">
                     <span class="product-image-label">KHODA / PRODUCT</span>
+                    {% if product_main_image %}
+                    <img
+                        id="product-main-image"
+                        class="product-main-image-asset"
+                        src="{{ url_for('product_image', image_id=product_main_image.id) }}"
+                        alt="{{ product_main_image.alt_text or product.name }}"
+                        fetchpriority="high"
+                        decoding="async"
+                    >
+                    {% else %}
                     <span class="product-image-mark">K.</span>
                     <span class="product-image-caption">
                         FOTOGRAFIA DO PRODUTO
                     </span>
+                    {% endif %}
                 </div>
+
+                {% if product_gallery_images|length > 1 %}
+                <div class="product-image-thumbnails" aria-label="Outras imagens do produto">
+                    {% for image in product_gallery_images %}
+                    <button
+                        class="product-image-thumbnail"
+                        type="button"
+                        data-image-src="{{ url_for('product_image', image_id=image.id) }}"
+                        data-image-alt="{{ image.alt_text or product.name }}"
+                        aria-label="Exibir imagem {{ loop.index }}"
+                        aria-pressed="{{ 'true' if image.id == product_main_image.id else 'false' }}"
+                    >
+                        <img
+                            src="{{ url_for('product_image', image_id=image.id) }}"
+                            alt=""
+                            loading="lazy"
+                            decoding="async"
+                        >
+                    </button>
+                    {% endfor %}
+                </div>
+                {% endif %}
             </div>
 
             <div class="product-details">
@@ -174,6 +212,29 @@
     {% include "partials/site_footer.html" %}
     <script>
         (() => {
+            const mainImage = document.querySelector("#product-main-image");
+            const thumbnailButtons = Array.from(
+                document.querySelectorAll(".product-image-thumbnail"),
+            );
+
+            thumbnailButtons.forEach((button) => {
+                button.addEventListener("click", () => {
+                    if (!mainImage) {
+                        return;
+                    }
+
+                    mainImage.src = button.dataset.imageSrc;
+                    mainImage.alt = button.dataset.imageAlt;
+
+                    thumbnailButtons.forEach((item) => {
+                        item.setAttribute(
+                            "aria-pressed",
+                            String(item === button),
+                        );
+                    });
+                });
+            });
+
             const form = document.querySelector(".product-buy-form");
             const variantData = document.querySelector(".product-variant-data");
 

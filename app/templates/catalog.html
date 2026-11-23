@@ -95,10 +95,25 @@
                     href="{{ url_for('product_page', slug=product.slug) }}"
                     aria-label="Ver {{ product.name }}"
                 >
+                    {% set product_images = product.images|default([])|sort(attribute="sort_order") %}
+                    {% set product_primary_image = (product_images|selectattr("is_primary")|first) if product_images else none %}
+                    {% if not product_primary_image and product_images %}
+                        {% set product_primary_image = product_images|first %}
+                    {% endif %}
                     <div class="catalog-product-media">
                         <span class="catalog-media-label">KHODA / PRODUCT</span>
+                        {% if product_primary_image %}
+                        <img
+                            class="catalog-product-image"
+                            src="{{ url_for('product_image', image_id=product_primary_image.id) }}"
+                            alt="{{ product_primary_image.alt_text or product.name }}"
+                            loading="lazy"
+                            decoding="async"
+                        >
+                        {% else %}
                         <span class="catalog-product-mark">K.</span>
                         <span class="catalog-media-footer">IMAGEM EM PREPARAÇÃO</span>
+                        {% endif %}
                     </div>
                 </a>
 

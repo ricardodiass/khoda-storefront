@@ -20,6 +20,7 @@ from app.modules.catalog.integration_error_handlers import (
 from app.modules.catalog.integration_routes import (
     router as integration_catalog_router,
 )
+from app.modules.catalog.media_routes import router as media_router
 from app.modules.catalog.storefront import (
     get_public_product,
     list_active_categories,
@@ -57,6 +58,7 @@ templates = Jinja2Templates(directory="app/templates")
 
 app.include_router(cart_router)
 app.include_router(integration_catalog_router)
+app.include_router(media_router)
 
 
 @app.get("/", tags=["Storefront"], include_in_schema=False)
