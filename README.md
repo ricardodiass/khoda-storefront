@@ -3,6 +3,14 @@
 
 Storefront independente da Khoda, desenvolvido com FastAPI e PostgreSQL. O projeto implementa uma experiência de comércio eletrônico com catálogo público, carrinho e integração com o sistema administrativo.
 
+## Demonstração visual
+
+### Página inicial
+
+Página principal da loja, com identidade visual, navegação e apresentação do catálogo.
+
+![Página inicial do Khoda Storefront](docs/khoda-storefront-home.webp)
+
 ## Funcionalidades
 
 - Catálogo público com busca, filtros por categoria e ordenação.
