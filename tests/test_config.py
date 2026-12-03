@@ -1,3 +1,4 @@
+
 import pytest
 from pydantic import SecretStr, ValidationError
 
@@ -24,7 +25,9 @@ def create_settings(**overrides):
     return Settings(**values)
 
 
-def test_local_postgres_configuration_remains_supported():
+def test_local_postgres_configuration_remains_supported(monkeypatch):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+
     settings = create_settings()
 
     url = settings.database_url
@@ -87,7 +90,9 @@ def test_database_url_rejects_non_postgres_driver():
         _ = settings.database_url
 
 
-def test_database_configuration_is_required():
+def test_database_configuration_is_required(monkeypatch):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+
     with pytest.raises(ValidationError):
         Settings(
             _env_file=None,
